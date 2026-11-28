@@ -9,13 +9,14 @@ import { CloseIcon, ReplyIcon, SaveIcon, ShareIcon, SparkIcon } from "./Icons";
 import { useFeed } from "./FeedContext";
 import { kindLabel, topicLabel } from "../../lib/topics";
 import { timeAgo } from "../../lib/feedRank";
-import { deletePost, markSeen, recordView, hasViewed } from "../../lib/feed";
+import { deletePost, markSeen, recordView, hasViewed, noteViews, knownViews } from "../../lib/feed";
 import { formatDuration } from "../../lib/video";
 import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
 
 const SITE = "https://snaprium.com";
 
-const EyeIcon = () => (
+// Views: an eye (easy to read for new people; swap this one icon later if you want the bars)
+const ViewsIcon = () => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
     <circle cx="12" cy="12" r="3" />
@@ -164,7 +165,10 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   const isSparked = feed.sparked.has(post.id);
   const sparks = Math.max(0, (post.sparkCount || 0) + (expanded ? 0 : feed.delta[post.id] || 0));
   // Views: what the post says, but never less than 1 for a signed-in person looking at it (their own view is counted)
-  const views = Math.max(post.viewCount || 0, feed.me ? 1 : 0);
+  const views = Math.max(post.viewCount || 0, knownViews(post.id), feed.me ? 1 : 0);
+  useEffect(() => {
+    noteViews(post.id, post.viewCount || 0);
+  }, [post.id, post.viewCount]);
   const isSaved = feed.saved.ids.has(post.id);
   const isFollowing = feed.following.has(post.uid);
   const long = !expanded && needsClamp(post.text, CLAMP, CLAMP_LINES);
@@ -416,7 +420,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           aria-label={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
           style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: "8px 10px" }}
         >
-          <EyeIcon />
+          <ViewsIcon />
           {views > 0 && <span>{shortCount(views)}</span>}
         </span>
         <span className="fd-spacer" />

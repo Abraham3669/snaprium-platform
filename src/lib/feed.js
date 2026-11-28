@@ -685,6 +685,16 @@ function saveViewed(me) {
   } catch {}
 }
 
+// The newest view number seen for each post this session (the post page follows the post live). The feed reads it
+// so going Back from a post shows the same number instead of the older one the feed loaded.
+const knownViewCounts = new Map();
+export function noteViews(postId, n) {
+  if (postId && Number(n) > (knownViewCounts.get(postId) || 0)) knownViewCounts.set(postId, Number(n));
+}
+export function knownViews(postId) {
+  return knownViewCounts.get(postId) || 0;
+}
+
 /** Did this device already count my view of the post? (If so the number is at least 1.) */
 export function hasViewed(me, postId) {
   return !!me && !!postId && viewedOf(me).has(postId);
