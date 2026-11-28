@@ -15,14 +15,6 @@ import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
 
 const SITE = "https://snaprium.com";
 
-// Views: an eye (easy to read for new people; swap this one icon later if you want the bars)
-const ViewsIcon = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-);
-
 // 1,234 -> 1.2K   1,500,000 -> 1.5M
 function shortCount(n) {
   if (n < 1000) return String(n);
@@ -414,15 +406,15 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           <ReplyIcon />
           <span>{post.replyCount > 0 ? post.replyCount : post.kind === "question" ? "Answer" : "Reply"}</span>
         </button>
-        <span
-          className="fd-views"
-          title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
-          aria-label={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
-          style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: "8px 10px" }}
-        >
-          <ViewsIcon />
-          {views > 0 && <span>{shortCount(views)}</span>}
-        </span>
+        {views > 0 && (
+          <span
+            className="fd-views"
+            title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
+            style={{ display: "inline-flex", alignItems: "center", fontSize: "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: "8px 10px" }}
+          >
+            {shortCount(views)} {views === 1 ? "view" : "views"}
+          </span>
+        )}
         <span className="fd-spacer" />
         <button type="button" className={`fd-act icon ${isSaved ? "on" : ""}`} aria-pressed={isSaved} aria-label="Save" onClick={() => feed.toggleSave(post.id)}>
           <SaveIcon filled={isSaved} />
