@@ -9,11 +9,25 @@ import { CloseIcon, ReplyIcon, SaveIcon, ShareIcon, SparkIcon } from "./Icons";
 import { useFeed } from "./FeedContext";
 import { kindLabel, topicLabel } from "../../lib/topics";
 import { timeAgo } from "../../lib/feedRank";
-import { deletePost, markSeen } from "../../lib/feed";
+import { deletePost, markSeen, recordView, hasViewed } from "../../lib/feed";
 import { formatDuration } from "../../lib/video";
 import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
 
 const SITE = "https://snaprium.com";
+
+const EyeIcon = () => (
+  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+// 1,234 -> 1.2K   1,500,000 -> 1.5M
+function shortCount(n) {
+  if (n < 1000) return String(n);
+  if (n < 1000000) return `${(n / 1000).toFixed(n < 10000 ? 1 : 0).replace(/\.0$/, "")}K`;
+  return `${(n / 1000000).toFixed(n < 10000000 ? 1 : 0).replace(/\.0$/, "")}M`;
+}
 
 const PlayIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
@@ -149,6 +163,8 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   const photo = profile?.photoURL || "";
   const isSparked = feed.sparked.has(post.id);
   const sparks = Math.max(0, (post.sparkCount || 0) + (expanded ? 0 : feed.delta[post.id] || 0));
+  // Views: what the post says, but never less than 1 for a signed-in person looking at it (their own view is counted)
+  const views = Math.max(post.viewCount || 0, feed.me ? 1 : 0);
   const isSaved = feed.saved.ids.has(post.id);
   const isFollowing = feed.following.has(post.uid);
   const long = !expanded && needsClamp(post.text, CLAMP, CLAMP_LINES);
@@ -206,6 +222,36 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
       io.disconnect();
     };
   }, [trackSeen, post.id]);
+
+  // A view: a signed-in person had the post on screen for a second (or opened it). Each person counts once per post.
+  useEffect(() => {
+    if (!feed.me || post._local || !post.id) return undefined;
+    if (hasViewed(feed.me, post.id)) return undefined;
+    let timer = 0;
+    if (expanded) {
+      timer = setTimeout(() => recordView(feed.me, post.id), 1000);
+      return () => clearTimeout(timer);
+    }
+    if (!ref.current || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        const need = Math.min(120, (e.boundingClientRect?.height || 0) * 0.6);
+        const on = e.isIntersecting && e.intersectionRect && e.intersectionRect.height >= need;
+        if (on) {
+          if (!timer) timer = setTimeout(() => recordView(feed.me, post.id), 1000);
+        } else if (timer) {
+          clearTimeout(timer);
+          timer = 0;
+        }
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
+    );
+    io.observe(ref.current);
+    return () => {
+      clearTimeout(timer);
+      io.disconnect();
+    };
+  }, [feed.me, post.id, post._local, expanded]);
 
   useEffect(() => {
     if (!menu) return undefined;
@@ -364,6 +410,15 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           <ReplyIcon />
           <span>{post.replyCount > 0 ? post.replyCount : post.kind === "question" ? "Answer" : "Reply"}</span>
         </button>
+        <span
+          className="fd-views"
+          title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
+          aria-label={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
+          style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: "8px 10px" }}
+        >
+          <EyeIcon />
+          {views > 0 && <span>{shortCount(views)}</span>}
+        </span>
         <span className="fd-spacer" />
         <button type="button" className={`fd-act icon ${isSaved ? "on" : ""}`} aria-pressed={isSaved} aria-label="Save" onClick={() => feed.toggleSave(post.id)}>
           <SaveIcon filled={isSaved} />

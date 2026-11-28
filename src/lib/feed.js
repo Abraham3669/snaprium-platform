@@ -13,6 +13,8 @@
 // Pictures: stored as small compressed JPEGs inside the post (media: [{type, url, w, h}]), the same way the rest of
 // the app stores pictures. The `media` list is the single place a picture OR a video would be added later
 // (type "video" with a Storage url), so no other part of the app has to change.
+// Views: posts/{postId}/views/{uid} is one private marker per person who has seen the post, and posts/{postId}.viewCount is
+// the number everyone sees. Each person counts once per post (the author's own look counts as one too).
 // Videos: one short clip per post, stored in Firebase Storage (see lib/video.js). The post keeps { type:"video", url, path,
 // poster, w, h, dur, mime }; a post has either one video or up to two pictures.
 
@@ -654,6 +656,62 @@ export function rememberInteraction(uid) {
 }
 
 export { toMillis };
+
+/* ------------------------------------------------------------------ */
+/* views: each signed-in person counts once per post                   */
+/* ------------------------------------------------------------------ */
+
+const VIEWED_KEY = "snaprium_feed_viewed_v1";
+const VIEWED_MAX = 1500;
+let viewedFor = "";
+let viewedSet = new Set();
+const viewing = new Set(); // writes in flight
+const triedThisSession = new Set(); // refused once this session (for example already counted from another device): do not retry
+
+function viewedOf(me) {
+  if (viewedFor !== me) {
+    viewedFor = me;
+    try {
+      viewedSet = new Set(JSON.parse(localStorage.getItem(`${VIEWED_KEY}_${me}`) || "[]"));
+    } catch {
+      viewedSet = new Set();
+    }
+  }
+  return viewedSet;
+}
+function saveViewed(me) {
+  try {
+    localStorage.setItem(`${VIEWED_KEY}_${me}`, JSON.stringify([...viewedSet].slice(-VIEWED_MAX)));
+  } catch {}
+}
+
+/** Did this device already count my view of the post? (If so the number is at least 1.) */
+export function hasViewed(me, postId) {
+  return !!me && !!postId && viewedOf(me).has(postId);
+}
+
+/** Counts my view of a post, once. Safe to call again: it does nothing if it was already counted. Resolves true when a new view was added. */
+export async function recordView(me, postId) {
+  if (!me || !postId) return false;
+  const seen = viewedOf(me);
+  if (seen.has(postId) || viewing.has(postId) || triedThisSession.has(postId)) return false;
+  viewing.add(postId);
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "posts", postId, "views", me), { uid: me, createdAt: serverTimestamp() });
+    batch.update(doc(db, "posts", postId), { viewCount: increment(1) });
+    await batch.commit();
+    seen.add(postId);
+    saveViewed(me);
+    return true;
+  } catch (err) {
+    console.warn("[feed] view not counted:", err?.code || err?.message || err);
+    triedThisSession.add(postId);
+    return false;
+  } finally {
+    viewing.delete(postId);
+  }
+}
 
 /** How many posts by other people are newer than `sinceMs`? (for the "New posts" pill; one small read) */
 export async function countNewerPosts(sinceMs, me) {
