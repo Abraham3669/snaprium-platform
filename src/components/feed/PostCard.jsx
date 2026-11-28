@@ -15,6 +15,24 @@ import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
 
 const SITE = "https://snaprium.com";
 
+// Phones are narrow: the buttons in the action row get a tighter fit there so the views fit beside them.
+function useNarrow(q = "(max-width: 600px)") {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const m = window.matchMedia(q);
+    const on = () => setNarrow(m.matches);
+    on();
+    if (m.addEventListener) m.addEventListener("change", on);
+    else m.addListener(on);
+    return () => {
+      if (m.removeEventListener) m.removeEventListener("change", on);
+      else m.removeListener(on);
+    };
+  }, []);
+  return narrow;
+}
+
 // 1,234 -> 1.2K   1,500,000 -> 1.5M
 function shortCount(n) {
   if (n < 1000) return String(n);
@@ -145,6 +163,8 @@ function DeleteDialog({ onCancel, onConfirm }) {
 export default function PostCard({ post, profile, expanded = false, onRemoved, trackSeen = false }) {
   const feed = useFeed();
   const navigate = useNavigate();
+  const narrow = useNarrow();
+  const tiny = useNarrow("(max-width: 380px)"); // small phones: big counts lose the word "views" so the row never squeezes
   const ref = useRef(null);
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
@@ -294,6 +314,8 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
     }
   };
 
+  // phones: slimmer buttons that never break their label onto two lines
+  const tight = narrow ? { padding: "8px 8px", gap: 4, whiteSpace: "nowrap" } : undefined;
   const waiting = post.kind === "question" && !post.answered;
   const media = Array.isArray(post.media) ? post.media : [];
 
@@ -397,12 +419,13 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           aria-label="Spark: this was helpful"
           title="Spark: this was helpful"
           onClick={() => feed.toggleSpark(post)}
+          style={tight}
         >
           <SparkIcon filled={isSparked} />
           <span>Spark</span>
           {sparks > 0 && <span>{sparks}</span>}
         </button>
-        <button type="button" className="fd-act" aria-label={`Replies: ${post.replyCount || 0}`} onClick={goReply}>
+        <button type="button" className="fd-act" aria-label={`Replies: ${post.replyCount || 0}`} onClick={goReply} style={tight}>
           <ReplyIcon />
           <span>{post.replyCount > 0 ? post.replyCount : post.kind === "question" ? "Answer" : "Reply"}</span>
         </button>
@@ -410,16 +433,26 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           <span
             className="fd-views"
             title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
-            style={{ display: "inline-flex", alignItems: "center", fontSize: "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: "8px 10px" }}
+            style={{ display: "inline-flex", alignItems: "center", fontSize: narrow ? "0.8rem" : "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: narrow ? "8px 4px" : "8px 10px" }}
           >
-            {shortCount(views)} {views === 1 ? "view" : "views"}
+            {tiny && views >= 100 ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                {shortCount(views)}
+              </span>
+            ) : (
+              <>{shortCount(views)} {views === 1 ? "view" : "views"}</>
+            )}
           </span>
         )}
         <span className="fd-spacer" />
-        <button type="button" className={`fd-act icon ${isSaved ? "on" : ""}`} aria-pressed={isSaved} aria-label="Save" onClick={() => feed.toggleSave(post.id)}>
+        <button type="button" className={`fd-act icon ${isSaved ? "on" : ""}`} aria-pressed={isSaved} aria-label="Save" onClick={() => feed.toggleSave(post.id)} style={narrow ? { padding: 6 } : undefined}>
           <SaveIcon filled={isSaved} />
         </button>
-        <button type="button" className="fd-act icon" aria-label="Share" onClick={share}>
+        <button type="button" className="fd-act icon" aria-label="Share" onClick={share} style={narrow ? { padding: 6 } : undefined}>
           <ShareIcon />
         </button>
       </footer>
