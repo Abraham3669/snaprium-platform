@@ -516,3 +516,25 @@ button.fd-avatar { cursor: pointer; }
 .fd-video-failed { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: 0 16px; text-align: center; color: #fff; font-size: 0.9rem; font-weight: 600; }
 .fd-vbadge { position: absolute; left: 8px; bottom: 8px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 0.74rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
 .fd-vprog { margin: 0 4px 8px; color: var(--text-secondary); font-size: 0.86rem; }
+
+/* ===== Video in a feed post: framed in its own shape, never stretched or zoomed =====
+   The player (PostCard.jsx) is  .fd-video.fd-vpost > .fd-video-bg + .fd-vframe.  The frame has the video's own shape
+   (--r = width / height) and a capped height (--fd-vmax). A tall phone video becomes a centered portrait frame with a
+   soft blurred copy of its cover on both sides; a wide video fills the card. The composer is not touched. */
+.fd-vpost { --fd-vmax: 520px; max-height: none; isolation: isolate; }
+.fd-vpost .fd-video-bg { position: absolute; top: -24px; left: -24px; width: calc(100% + 48px); height: calc(100% + 48px); max-width: none; object-fit: cover; filter: blur(22px) brightness(0.55); z-index: 0; pointer-events: none; user-select: none; }
+.fd-vframe { position: relative; z-index: 1; margin: 0 auto; background: #000; aspect-ratio: var(--r, 1.7778); width: min(100%, calc(var(--fd-vmax) * var(--r, 1.7778))); }
+.fd-vpost .fd-video-play img,
+.fd-vpost .fd-video-poster { object-fit: contain; }
+
+/* Computer */
+@media (min-width: 1024px) {
+  .fd-vpost { --fd-vmax: 540px; }
+  .fd-card.expanded .fd-vpost { --fd-vmax: 640px; }
+}
+/* Phone and tablet browser */
+@media (max-width: 1023.98px) {
+  .fd-vpost { --fd-vmax: min(480px, 62vh); }
+}
+/* iPhone app */
+.native-app .fd-vpost { --fd-vmax: min(480px, 58vh); }

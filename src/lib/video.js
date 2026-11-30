@@ -11,10 +11,11 @@
 //   post itself so the feed shows something instantly), w/h = size, dur = seconds.
 //
 // HOW A CLIP IS HANDLED
-//   - A short normal clip (mp4 or mov, up to 10 seconds, not huge) is uploaded exactly as it is.
-//   - Anything longer, bigger or in an unusual format is re-recorded in the browser: cut to the first 10 seconds,
-//     scaled down to at most 1280 pixels and encoded small (about 2 MB for 10 seconds). It plays in real time,
-//     so a 10-second clip takes about 10 seconds to prepare.
+//   - A short normal clip (mp4 or mov, up to 30 seconds, not huge) is uploaded exactly as it is.
+//   - Anything longer, bigger or in an unusual format is re-recorded in the browser: cut to the first 30 seconds,
+//     scaled down to at most 1280 pixels and encoded small (about 7 MB for 30 seconds). It plays in real time,
+//     so a 30-second clip takes about 30 seconds to prepare. While it is re-recorded the clip is never played out
+//     loud: its sound goes straight into the recording and nowhere else.
 //   - If this browser cannot re-record, the original is used only when it already fits the limits. Otherwise the
 //     person gets a clear message. Nobody is ever told to "get the app" instead.
 //
@@ -24,18 +25,18 @@
 import { getApp } from "firebase/app";
 import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
 
-export const VIDEO_ENABLED = false;
+export const VIDEO_ENABLED = true;
 
 export const VIDEO = {
-  seconds: 10, // longest clip
+  seconds: 30, // longest clip
   maxInputBytes: 300 * 1024 * 1024, // biggest file we will even open
-  keepBytes: 6 * 1024 * 1024, // short mp4/mov clips up to this size are uploaded untouched
-  maxBytes: 25 * 1024 * 1024, // never upload more than this
+  keepBytes: 12 * 1024 * 1024, // short mp4/mov clips up to this size are uploaded untouched
+  maxBytes: 25 * 1024 * 1024, // never upload more than this (storage.rules allows the same 25 MB)
   maxSide: 1280, // longest side in pixels after shrinking
   videoBitrate: 1800000, // bits per second when re-recording
   audioBitrate: 64000,
-  keepAudio: true, // try to keep the sound when re-recording (best effort, see prepareVideo)
-  posterSide: 480,
+  keepAudio: true, // try to keep the sound when re-recording (best effort, see captureAudio)
+  posterSide: 640, // cover picture size; it is made smaller automatically if it would not fit posterChars
   posterChars: 60000, // cover picture size limit inside the post
   folder: "postVideos",
 };
@@ -149,43 +150,83 @@ function pickMime() {
   return "";
 }
 
+// Takes the clip's sound into the recording WITHOUT playing it out loud: the clip's audio is sent to a recording-only
+// output and is never connected to the speakers. Resolves { track, ctx }, or null when this browser cannot do it
+// (then the re-recorded copy is silent, and nothing is ever heard while it is prepared).
+async function captureAudio(v) {
+  if (!VIDEO.keepAudio || typeof window === "undefined") return null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  let ctx = null;
+  try {
+    ctx = new AC();
+    if (ctx.state !== "running") {
+      // Some browsers only let sound start after a tap. Give it a moment, then go silent instead of waiting.
+      await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
+    }
+    if (ctx.state !== "running" || !ctx.createMediaStreamDestination) {
+      ctx.close?.();
+      return null;
+    }
+    const dest = ctx.createMediaStreamDestination();
+    const track = dest.stream.getAudioTracks()[0];
+    if (!track) {
+      ctx.close?.();
+      return null;
+    }
+    const source = ctx.createMediaElementSource(v);
+    source.connect(dest); // deliberately NOT connected to ctx.destination (the speakers)
+    return { track, ctx };
+  } catch {
+    try {
+      ctx?.close?.();
+    } catch {}
+    return null;
+  }
+}
+
 // Plays the clip into a canvas and records it: first `seconds` only, scaled down, small bitrate.
-function rerecord(v, W, H, seconds, mime, onProgress) {
+async function rerecord(v, W, H, seconds, mime, onProgress) {
+  const audio = await captureAudio(v);
   return new Promise((resolve, reject) => {
+    const closeAudio = () => {
+      try {
+        audio?.ctx.close();
+      } catch {}
+    };
     const scale = Math.min(1, VIDEO.maxSide / Math.max(W, H));
     const w = even(W * scale);
     const h = even(H * scale);
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
-    if (!canvas.captureStream) return reject(new Error("no capture"));
+    if (!canvas.captureStream) {
+      closeAudio();
+      return reject(new Error("no capture"));
+    }
     const ctx = canvas.getContext("2d", { alpha: false });
     const stream = canvas.captureStream(30);
 
-    // Sound: only possible where the browser can capture it from the clip (computers and Android). On iPhone
-    // Safari the re-recorded copy is silent, clips that are already small and short are uploaded untouched with sound.
+    // Sound: kept only where the browser lets us take it quietly (see captureAudio). Otherwise the copy is silent.
     let hasAudio = false;
-    if (VIDEO.keepAudio) {
-      try {
-        const cap = v.captureStream ? v.captureStream() : v.mozCaptureStream ? v.mozCaptureStream() : null;
-        if (cap) {
-          cap.getAudioTracks().forEach((t) => {
-            stream.addTrack(t);
-            hasAudio = true;
-          });
-        }
-      } catch {}
+    if (audio) {
+      stream.addTrack(audio.track);
+      hasAudio = true;
     }
 
     let rec;
     try {
       rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: VIDEO.videoBitrate, audioBitsPerSecond: VIDEO.audioBitrate });
     } catch (e) {
+      closeAudio();
       return reject(e);
     }
     const chunks = [];
     rec.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
-    rec.onerror = (e) => reject(e?.error || new Error("recording failed"));
+    rec.onerror = (e) => {
+      closeAudio();
+      reject(e?.error || new Error("recording failed"));
+    };
     let finished = false;
     let timedOut = false;
     const finish = () => {
@@ -196,9 +237,15 @@ function rerecord(v, W, H, seconds, mime, onProgress) {
       v.pause();
       try {
         if (rec.state !== "inactive") rec.stop();
+        else {
+          // never started (the clip did not play): nothing will fire onstop, so end it here
+          closeAudio();
+          reject(new Error(timedOut ? "timed out" : "not started"));
+        }
       } catch {}
     };
     rec.onstop = () => {
+      closeAudio();
       if (timedOut) return reject(new Error("timed out"));
       const blob = new Blob(chunks, { type: baseMime(rec.mimeType || mime) });
       blob.size ? resolve({ blob, mime: blob.type || baseMime(mime), w, h, dur: seconds, audio: hasAudio }) : reject(new Error("empty recording"));
@@ -225,6 +272,8 @@ function rerecord(v, W, H, seconds, mime, onProgress) {
     };
 
     seek(v, 0).then(() => {
+      // With sound routed into the recording the clip is not muted, but nothing reaches the speakers.
+      // Without it the clip is muted, so nothing is ever heard either way.
       v.muted = !hasAudio;
       v.play().then(
         () => {
@@ -233,13 +282,17 @@ function rerecord(v, W, H, seconds, mime, onProgress) {
         },
         () => {
           // Sound may not start without a tap; then record it silently.
+          hasAudio = false;
           v.muted = true;
           v.play().then(
             () => {
               rec.start(250);
               tick();
             },
-            (e) => reject(e)
+            (e) => {
+              closeAudio();
+              reject(e);
+            }
           );
         }
       );
