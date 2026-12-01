@@ -46,15 +46,14 @@ const PlayIcon = () => (
 
 // A short video: shows its cover picture with a play button, and loads the file only when someone taps it
 // (so scrolling past a video costs nothing). Plays inline on iPhone and in every browser.
-// The video sits in a frame with its own shape and a capped height (see .fd-vframe in feed.css): a tall phone video
-// is a centered portrait frame with a soft blurred copy of its cover on both sides, a wide one fills the card.
+// The video box has the video's own shape and a capped height (see .fd-vpost in feed.css), like on X: a tall phone
+// video is a compact portrait box that fits the screen, a wide one fills the card. Nothing is stretched or cropped.
 function VideoPlayer({ m }) {
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const vref = useRef(null);
   const ratio = Math.min(2.4, Math.max(0.56, m.w && m.h ? m.w / m.h : 16 / 9));
   const shape = { "--r": String(ratio) };
-  const backdrop = m.poster ? <img className="fd-video-bg" src={m.poster} alt="" aria-hidden="true" draggable="false" /> : null;
 
   useEffect(() => {
     const v = vref.current;
@@ -72,43 +71,37 @@ function VideoPlayer({ m }) {
 
   if (failed) {
     return (
-      <div className="fd-video fd-vpost">
-        {backdrop}
-        <div className="fd-vframe" style={shape}>
-          {m.poster && <img className="fd-video-poster" src={m.poster} alt="" />}
-          <p className="fd-video-failed">This video can't be played on this device.</p>
-        </div>
+      <div className="fd-video fd-vpost" style={shape}>
+        {m.poster && <img className="fd-video-poster" src={m.poster} alt="" />}
+        <p className="fd-video-failed">This video can't be played on this device.</p>
       </div>
     );
   }
   return (
-    <div className="fd-video fd-vpost">
-      {backdrop}
-      <div className="fd-vframe" style={shape}>
-        {playing ? (
-          <video
-            ref={vref}
-            src={m.url}
-            poster={m.poster}
-            controls
-            playsInline
-            preload="auto"
-            onError={() => setFailed(true)}
-            onPlay={(e) => {
-              // only one video plays at a time
-              document.querySelectorAll(".fd-video video").forEach((x) => {
-                if (x !== e.currentTarget) x.pause();
-              });
-            }}
-          />
-        ) : (
-          <button type="button" className="fd-video-play" aria-label="Play video" onClick={() => setPlaying(true)}>
-            {m.poster && <img src={m.poster} alt="" />}
-            <span className="fd-video-btn"><PlayIcon /></span>
-            {m.dur > 0 && <span className="fd-vbadge">{formatDuration(m.dur)}</span>}
-          </button>
-        )}
-      </div>
+    <div className="fd-video fd-vpost" style={shape}>
+      {playing ? (
+        <video
+          ref={vref}
+          src={m.url}
+          poster={m.poster}
+          controls
+          playsInline
+          preload="auto"
+          onError={() => setFailed(true)}
+          onPlay={(e) => {
+            // only one video plays at a time
+            document.querySelectorAll(".fd-video video").forEach((x) => {
+              if (x !== e.currentTarget) x.pause();
+            });
+          }}
+        />
+      ) : (
+        <button type="button" className="fd-video-play" aria-label="Play video" onClick={() => setPlaying(true)}>
+          {m.poster && <img src={m.poster} alt="" />}
+          <span className="fd-video-btn"><PlayIcon /></span>
+          {m.dur > 0 && <span className="fd-vbadge">{formatDuration(m.dur)}</span>}
+        </button>
+      )}
     </div>
   );
 }
