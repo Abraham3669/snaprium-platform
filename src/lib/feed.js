@@ -13,8 +13,10 @@
 // Pictures: stored as small compressed JPEGs inside the post (media: [{type, url, w, h}]), the same way the rest of
 // the app stores pictures. The `media` list is the single place a picture OR a video would be added later
 // (type "video" with a Storage url), so no other part of the app has to change.
-// Views: posts/{postId}/views/{uid} is one private marker per person who has seen the post, and posts/{postId}.viewCount is
-// the number everyone sees. Each person counts once per post (the author's own look counts as one too).
+// Views: posts/{postId}/views/{id} is one private marker per viewer who has seen the post, and posts/{postId}.viewCount is
+// the number everyone sees. A signed-in person counts once per post (id = their uid, the author's own look counts as one
+// too). A signed-out visitor counts once per post per device (id = "g_" + 24 random letters/digits kept in this
+// browser, and the post's lastViewId names that marker so the rules can check it was created in the same batch).
 // Videos: one short clip per post, stored in Firebase Storage (see lib/video.js). The post keeps { type:"video", url, path,
 // poster, w, h, dur, mime }; a post has either one video or up to two pictures.
 
@@ -658,30 +660,58 @@ export function rememberInteraction(uid) {
 export { toMillis };
 
 /* ------------------------------------------------------------------ */
-/* views: each signed-in person counts once per post                   */
+/* views: a signed-in person counts once per post, a signed-out visitor once per post per device */
 /* ------------------------------------------------------------------ */
 
 const VIEWED_KEY = "snaprium_feed_viewed_v1";
 const VIEWED_MAX = 1500;
+const GUEST_KEY = "snaprium_guest_id_v1";
 let viewedFor = "";
 let viewedSet = new Set();
 const viewing = new Set(); // writes in flight
 const triedThisSession = new Set(); // refused once this session (for example already counted from another device): do not retry
 
-function viewedOf(me) {
-  if (viewedFor !== me) {
-    viewedFor = me;
+// A signed-out visitor is told apart by a random id kept in this browser: "g_" + 24 lowercase letters/digits.
+// It carries no personal information. If the browser will not keep it (private mode), it lives until the tab closes.
+let guestMem = "";
+function guestId() {
+  if (guestMem) return guestMem;
+  try {
+    const saved = localStorage.getItem(GUEST_KEY);
+    if (/^g_[a-z0-9]{24}$/.test(saved || "")) {
+      guestMem = saved;
+      return guestMem;
+    }
+  } catch {}
+  let id = "g_";
+  try {
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    for (const b of bytes) id += (b % 36).toString(36);
+  } catch {
+    for (let i = 0; i < 24; i += 1) id += Math.floor(Math.random() * 36).toString(36);
+  }
+  guestMem = id;
+  try {
+    localStorage.setItem(GUEST_KEY, id);
+  } catch {}
+  return guestMem;
+}
+
+function viewedOf(who) {
+  if (viewedFor !== who) {
+    viewedFor = who;
     try {
-      viewedSet = new Set(JSON.parse(localStorage.getItem(`${VIEWED_KEY}_${me}`) || "[]"));
+      viewedSet = new Set(JSON.parse(localStorage.getItem(`${VIEWED_KEY}_${who}`) || "[]"));
     } catch {
       viewedSet = new Set();
     }
   }
   return viewedSet;
 }
-function saveViewed(me) {
+function saveViewed(who) {
   try {
-    localStorage.setItem(`${VIEWED_KEY}_${me}`, JSON.stringify([...viewedSet].slice(-VIEWED_MAX)));
+    localStorage.setItem(`${VIEWED_KEY}_${who}`, JSON.stringify([...viewedSet].slice(-VIEWED_MAX)));
   } catch {}
 }
 
@@ -695,24 +725,44 @@ export function knownViews(postId) {
   return knownViewCounts.get(postId) || 0;
 }
 
-/** Did this device already count my view of the post? (If so the number is at least 1.) */
+/** Did this device already count my view of the post? Pass "" for `me` when signed out. (If so the number is at least 1.) */
 export function hasViewed(me, postId) {
-  return !!me && !!postId && viewedOf(me).has(postId);
+  if (!postId) return false;
+  const who = me || guestId();
+  return !!who && viewedOf(who).has(postId);
 }
 
-/** Counts my view of a post, once. Safe to call again: it does nothing if it was already counted. Resolves true when a new view was added. */
+/** Counts my view of a post, once (signed out: once per device). Safe to call again: it does nothing if it was already counted. Resolves true when a new view was added. */
 export async function recordView(me, postId) {
-  if (!me || !postId) return false;
-  const seen = viewedOf(me);
+  if (!postId) return false;
+  if (!me) {
+    // "Signed out" can just mean the app is still restoring the sign-in after a refresh. Wait for that to finish, so a
+    // signed-in person is never counted as a visitor.
+    try {
+      const auth = getAuth();
+      if (typeof auth.authStateReady === "function") await auth.authStateReady();
+      else await new Promise((r) => setTimeout(r, 1200));
+      if (auth.currentUser) return false; // really signed in: the signed-in path counts it
+    } catch {}
+  }
+  const who = me || guestId();
+  if (!who) return false;
+  const seen = viewedOf(who);
   if (seen.has(postId) || viewing.has(postId) || triedThisSession.has(postId)) return false;
   viewing.add(postId);
   try {
     const batch = writeBatch(db);
-    batch.set(doc(db, "posts", postId, "views", me), { uid: me, createdAt: serverTimestamp() });
-    batch.update(doc(db, "posts", postId), { viewCount: increment(1) });
+    if (me) {
+      batch.set(doc(db, "posts", postId, "views", me), { uid: me, createdAt: serverTimestamp() });
+      batch.update(doc(db, "posts", postId), { viewCount: increment(1) });
+    } else {
+      // lastViewId tells the rules which marker this +1 belongs to (they check it was really created in this same batch)
+      batch.set(doc(db, "posts", postId, "views", who), { guest: true, createdAt: serverTimestamp() });
+      batch.update(doc(db, "posts", postId), { viewCount: increment(1), lastViewId: who });
+    }
     await batch.commit();
     seen.add(postId);
-    saveViewed(me);
+    saveViewed(who);
     return true;
   } catch (err) {
     console.warn("[feed] view not counted:", err?.code || err?.message || err);
