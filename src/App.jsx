@@ -1,5 +1,5 @@
 // src/App.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -154,10 +154,26 @@ function App() {
   }, [location.pathname, user?.uid]);
 
   // A signed-out visitor tapped Spark / Reply / Follow, signed in, and should land back where they were.
+  // The saved address is used ONCE per sign-in. Right after it is used (or found to be old) it is cleared and this
+  // stays switched off until the next sign-in, so tapping Home or any icon later can never throw the person back
+  // to that post.
+  const returnHandled = useRef(false);
   useEffect(() => {
-    if (!user?.uid) return;
-    if (!["/", "/login", "/signup"].includes(location.pathname)) return;
+    if (!user?.uid) {
+      returnHandled.current = false; // signed out: the next sign-in may use a saved address again
+      return;
+    }
+    if (returnHandled.current) return;
+    const onEntry = ["/", "/login", "/signup"].includes(location.pathname);
+    if (!onEntry) {
+      // Already on a real page (the sign-in page sent them here itself, or this is a refresh): whatever address
+      // is still saved is old, so drop it before it can fire later.
+      returnHandled.current = true;
+      clearReturn();
+      return;
+    }
     const back = peekReturn();
+    returnHandled.current = true;
     if (!back) return;
     clearReturn();
     if (back !== location.pathname) navigate(back, { replace: true });
