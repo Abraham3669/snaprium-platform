@@ -7,6 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { useAuth } from "../context/AuthContext";
 import { describeNotification, notificationTime } from "../lib/notifications";
 import { enablePush, getPushState, clearDeliveredPush } from "../lib/push";
+import { plainText } from "../lib/plainText";
 import "../styles/notifications-polish.css";
 
 function TypeIcon({ type }) {
@@ -130,6 +131,8 @@ function groupTitle(g) {
 
 function Row({ n, onOpen }) {
   const letter = (n.fromName || "?").slice(0, 1).toUpperCase();
+  // The preview is a small plain line: formatting marks (**bold**, $math$, links...) are turned into plain text.
+  const preview = plainText(n.preview);
   return (
     <button type="button" className={`nt-row ${n.read ? "" : "unread"}`} onClick={() => onOpen(n)}>
       <span className="nt-avatar-wrap">
@@ -144,7 +147,7 @@ function Row({ n, onOpen }) {
       </span>
       <span className="nt-copy">
         <strong>{groupTitle(n)}</strong>
-        {n.count > 1 ? <span className="nt-preview">{n.count} {groupNoun(n.type)}{n.preview ? ` · latest: ${n.preview}` : ""}</span> : n.preview ? <span className="nt-preview">{n.preview}</span> : null}
+        {n.count > 1 ? <span className="nt-preview">{n.count} {groupNoun(n.type)}{preview ? ` · latest: ${preview}` : ""}</span> : preview ? <span className="nt-preview">{preview}</span> : null}
         <span className="nt-meta">
           {n.type === "friend_request" || n.type === "friend_accept"
             ? "Friends"

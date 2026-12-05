@@ -11,10 +11,10 @@
 //   post itself so the feed shows something instantly), w/h = size, dur = seconds.
 //
 // HOW A CLIP IS HANDLED
-//   - A short normal clip (mp4 or mov, up to 30 seconds, not huge) is uploaded exactly as it is.
-//   - Anything longer, bigger or in an unusual format is re-recorded in the browser: cut to the first 30 seconds,
-//     scaled down to at most 1280 pixels and encoded small (about 7 MB for 30 seconds). It plays in real time,
-//     so a 30-second clip takes about 30 seconds to prepare. While it is re-recorded the clip is never played out
+//   - A short normal clip (mp4 or mov, up to 60 seconds, not huge) is uploaded exactly as it is.
+//   - Anything longer, bigger or in an unusual format is re-recorded in the browser: cut to the first 60 seconds,
+//     scaled down to at most 1280 pixels and encoded small (about 14 MB for 60 seconds). It plays in real time,
+//     so a 60-second clip takes about a minute to prepare. While it is re-recorded the clip is never played out
 //     loud: its sound goes straight into the recording and nowhere else.
 //   - If this browser cannot re-record, the original is used only when it already fits the limits. Otherwise the
 //     person gets a clear message. Nobody is ever told to "get the app" instead.
@@ -28,7 +28,7 @@ import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } f
 export const VIDEO_ENABLED = true;
 
 export const VIDEO = {
-  seconds: 30, // longest clip
+  seconds: 60, // longest clip
   maxInputBytes: 300 * 1024 * 1024, // biggest file we will even open
   keepBytes: 12 * 1024 * 1024, // short mp4/mov clips up to this size are uploaded untouched
   maxBytes: 25 * 1024 * 1024, // never upload more than this (storage.rules allows the same 25 MB)

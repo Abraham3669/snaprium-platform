@@ -15,6 +15,11 @@ import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
 
 const SITE = "https://snaprium.com";
 
+// View counts: only the author of a post sees how many views it has (like Medium). Views are still counted for
+// everyone in the background, so the author's number stays right. To show the number to every reader again,
+// change this to true. Nothing else needs to change.
+const SHOW_VIEWS_TO_EVERYONE = false;
+
 // Phones are narrow: the buttons in the action row get a tighter fit there so the views fit beside them.
 function useNarrow(q = "(max-width: 600px)") {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(q).matches);
@@ -432,7 +437,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           <ReplyIcon />
           <span>{post.replyCount > 0 ? post.replyCount : post.kind === "question" ? "Answer" : "Reply"}</span>
         </button>
-        {views > 0 && (
+        {(mine || SHOW_VIEWS_TO_EVERYONE) && views > 0 && (
           <span
             className="fd-views"
             title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}

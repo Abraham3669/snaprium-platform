@@ -8,6 +8,7 @@ import { listMyCommunities, listPublicCommunities } from "../../lib/communities"
 import { circleCardPath, circleChatPath, rememberCircle } from "../../lib/circleNav";
 import { TOPICS, topicFromCircleTag } from "../../lib/topics";
 import { waitingQuestions } from "../../lib/feedRank";
+import { plainText } from "../../lib/plainText";
 import Avatar from "./Avatar";
 import { PlusIcon } from "./Icons";
 import { useFeed } from "./FeedContext";
@@ -128,7 +129,7 @@ export function RightColumn({ uid, circles, pool }) {
             {waiting.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => navigate(`/post/${p.id}`)}>
-                  <span className="fd-li-main"><strong className="clamp2">{p.text}</strong><em>{p.replyCount ? `${p.replyCount} repl${p.replyCount === 1 ? "y" : "ies"}` : "No replies yet"}</em></span>
+                  <span className="fd-li-main"><strong className="clamp2">{plainText(p.text)}</strong><em>{p.replyCount ? `${p.replyCount} repl${p.replyCount === 1 ? "y" : "ies"}` : "No replies yet"}</em></span>
                 </button>
               </li>
             ))}
