@@ -48,7 +48,7 @@ import { toMillis } from "./feedRank";
 import { VIDEO, deleteVideoFiles } from "./video";
 
 export const LIMITS = {
-  text: 2000,
+  text: 10000, // long-form posts (closer to Medium / Quora answers)
   reply: 5000,
   topics: 3,
   images: 2,
