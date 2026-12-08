@@ -1,6 +1,6 @@
 // src/App.jsx
-import { useState, useEffect, useRef } from "react";
-import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Home from "./pages/Home";
@@ -72,6 +72,21 @@ function App() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const navType = useNavigationType();
+
+  // Every new page starts at the top. Without this the browser keeps the scroll spot of the page you came from, so
+  // tapping "Circles" in the sidebar while far down the feed opened the Circles page near its bottom. Back and Forward
+  // are left alone (you return to the page where you left it), and so are links that point to a spot on the page.
+  // It is a layout effect on purpose: it runs before the new page's own effects, so a page that scrolls somewhere
+  // itself (the feed restoring its place, the reply box on a post) still has the last word.
+  useLayoutEffect(() => {
+    if (navType === "POP" || location.hash) return;
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Counts site visits for the owner Visits page (anonymous).
   usePageVisits();
