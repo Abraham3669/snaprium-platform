@@ -13,8 +13,8 @@ import {
   deleteQuestion,
   editQuestion,
   editQuestionReply,
-deleteQuestionReply,
-markQuestionRead,
+  deleteQuestionReply,
+  markQuestionRead,
   toggleReplySpark,
 } from "../lib/communities";
 import { notifyUser } from "../lib/notifications";
@@ -25,7 +25,6 @@ import { ReportDialog, BlockDialog } from "./ModerationDialogs";
 import { useBlocked } from "../lib/moderation";
 import { isClean, FILTER_MESSAGE } from "../lib/contentFilter";
 import "../styles/question-board.css";
-
 
 function IconPlus() {
   return (
@@ -50,13 +49,6 @@ function IconBack() {
     </svg>
   );
 }
-function IconLike() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M7 11v9H4v-9h3zM7 20h9.2a2 2 0 0 0 2-1.7l1.2-7A2 2 0 0 0 17.4 9H14V6.2A2.2 2.2 0 0 0 11.8 4L9 9v2" strokeLinejoin="round" />
-    </svg>
-  );
-}
 function IconSpark() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -69,13 +61,6 @@ function IconCheck() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <circle cx="12" cy="12" r="8" />
       <path d="M8.5 12.5l2.2 2.2 4.8-5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-function IconTrash() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path d="M5 7h14M9 7V5h6v2M8 7l.8 12h6.4L16 7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -100,6 +85,15 @@ function timeLabel(createdAt) {
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
+// One clean line for the small "replied to" preview: no markdown symbols, no line breaks.
+function plainLine(text) {
+  return String(text || "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`~#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function Avatar({ photo, name }) {
@@ -154,7 +148,7 @@ function ReplyText({ text, people, myUid }) {
           p: ({ children }) => (
             <p>
               {Array.isArray(children)
-                ? children.map((child, i) =>
+                ? children.map((child) =>
                     typeof child === "string" ? renderWithMentions(child, people, myUid) : child
                   )
                 : typeof children === "string"
@@ -205,9 +199,7 @@ export default function QuestionBoard({ communityId, boardId, user, isMember, co
   const [imageUrl, setImageUrl] = useState("");
   const [posting, setPosting] = useState(false);
   const fileRef = useRef(null);
-const [seen, setSeen] = useState({});
-
-
+  const [seen, setSeen] = useState({});
 
   useEffect(() => {
     if (!communityId || !boardId) return;
@@ -225,18 +217,18 @@ const [seen, setSeen] = useState({});
   }, [initialQuestionId, questions]);
 
   useEffect(() => {
-  if (!communityId || !user?.uid) return;
-  return onSnapshot(
-    collection(db, "communities", communityId, "reads", user.uid, "threads"),
-    (snap) => {
-      const next = {};
-      snap.forEach((d) => {
-        next[d.id] = d.data()?.replyCount || 0;
-      });
-      setSeen(next);
-    }
-  );
-}, [communityId, user?.uid]);
+    if (!communityId || !user?.uid) return;
+    return onSnapshot(
+      collection(db, "communities", communityId, "reads", user.uid, "threads"),
+      (snap) => {
+        const next = {};
+        snap.forEach((d) => {
+          next[d.id] = d.data()?.replyCount || 0;
+        });
+        setSeen(next);
+      }
+    );
+  }, [communityId, user?.uid]);
 
   const resetComposer = () => {
     setTitle("");
@@ -339,37 +331,37 @@ const [seen, setSeen] = useState({});
           )}
 
           <div className="qb-list">
-            {questions.map((q) => (
-              <button key={q.id} type="button" className="qb-card" onClick={() => setOpenId(q.id)}>
-  {(() => {
-  const count = q.replyCount || 0;
-  const seenCount = seen[q.id] || 0;
-  const mine = q.uid === user?.uid;
-  const mentioned = (q.mentions || []).includes(user?.uid);
-  const unread = count > seenCount && q.lastReplyUid !== user?.uid && (mine || mentioned || seen[q.id]);
-  return unread ? <span className="qb-badge">New</span> : null;
-})()}
-  {q.imageUrl && <img className="qb-thumb" src={q.imageUrl} alt="" />}
-                <div className="qb-card-copy">
-                  <div className="qb-card-top">
-                    <strong>{q.title}</strong>
-                    {q.solved && <span className="qb-solved">Solved</span>}
+            {questions.map((q) => {
+              const count = q.replyCount || 0;
+              const seenCount = seen[q.id] || 0;
+              const mineQ = q.uid === user?.uid;
+              const mentioned = (q.mentions || []).includes(user?.uid);
+              const unread = count > seenCount && q.lastReplyUid !== user?.uid && (mineQ || mentioned || seen[q.id]);
+              return (
+                <button key={q.id} type="button" className="qb-card" onClick={() => setOpenId(q.id)}>
+                  {unread ? <span className="qb-badge">New</span> : null}
+                  {q.imageUrl && <img className="qb-thumb" src={q.imageUrl} alt="" />}
+                  <div className="qb-card-copy">
+                    <div className="qb-card-top">
+                      <strong>{q.title}</strong>
+                      {q.solved && <span className="qb-solved">Solved</span>}
+                    </div>
+                    {q.body && (
+                      <p className="qb-card-body">
+                        {q.body.length > 120 ? `${q.body.slice(0, 120).trim()}…` : q.body}
+                      </p>
+                    )}
+                    <span className="qb-meta">
+                      {(mineQ ? user?.displayName : liveAuthors[q.uid]?.displayName) || q.displayName || "Member"}
+                      <span aria-hidden="true"> · </span>
+                      {Math.max(0, count)} {count === 1 ? "reply" : "replies"}
+                      <span aria-hidden="true"> · </span>
+                      {q.likeCount || 0} {(q.likeCount || 0) === 1 ? "spark" : "sparks"}
+                    </span>
                   </div>
-                                    {q.body && (
-                    <p className="qb-card-body">
-                      {q.body.length > 120 ? `${q.body.slice(0, 120).trim()}…` : q.body}
-                    </p>
-                  )}
-                  <span className="qb-meta">
-  {(q.uid === user?.uid ? user?.displayName : liveAuthors[q.uid]?.displayName) || q.displayName || "Member"}
-  <span aria-hidden="true"> · </span>
-  {Math.max(0, q.replyCount || 0)} {q.replyCount === 1 ? "reply" : "replies"}
-  <span aria-hidden="true"> · </span>
-  {q.likeCount || 0} {(q.likeCount || 0) === 1 ? "spark" : "sparks"}
-</span>
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -429,10 +421,10 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
     return subscribeToReplies(communityId, boardId, question.id, setReplies);
   }, [communityId, boardId, question.id]);
 
- useEffect(() => {
-  if (!user?.uid || !question?.id) return;
-  markQuestionRead(communityId, user.uid, question.id, question.replyCount || 0).catch(() => {});
-}, [communityId, user?.uid, question?.id, question.replyCount]);
+  useEffect(() => {
+    if (!user?.uid || !question?.id) return;
+    markQuestionRead(communityId, user.uid, question.id, question.replyCount || 0).catch(() => {});
+  }, [communityId, user?.uid, question?.id, question.replyCount]);
 
   // Close the ⋯ menu when you tap anywhere else
   useEffect(() => {
@@ -526,7 +518,20 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
       clearTimeout(typingTimer.current);
       clearTyping();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [communityId, question.id, user?.uid]);
+
+  // Tap the small "replied to" line: scroll to the original reply and flash it.
+  const jumpToReply = (id) => {
+    const el = document.querySelector(`.qb-reply[data-rid="${id}"]`);
+    if (!el) {
+      toast.info("That reply was deleted");
+      return;
+    }
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.add("qb-flash");
+    setTimeout(() => el.classList.remove("qb-flash"), 1400);
+  };
 
   const onReply = async (e) => {
     e?.preventDefault?.();
@@ -690,34 +695,39 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
     }
   };
 
+  const openProfile = (uid, storedName, storedPhoto) =>
+    uid && onOpenProfile?.(uid, nameFor(uid, storedName), photoFor(uid, storedPhoto));
+
   return (
     <div className="qb-detail">
       <button type="button" className="qb-back" onClick={onBack}>
         <IconBack />
         Back to questions
       </button>
+
       <article className="qb-question">
         <div className="qb-person">
           <button
             type="button"
             className="qb-person-btn"
             aria-label={`Open ${nameFor(question.uid, question.displayName)}'s profile`}
-            onClick={() => question.uid && onOpenProfile?.(question.uid, nameFor(question.uid, question.displayName), photoFor(question.uid, question.photoURL))}
+            onClick={() => openProfile(question.uid, question.displayName, question.photoURL)}
           >
             <Avatar photo={photoFor(question.uid, question.photoURL)} name={nameFor(question.uid, question.displayName)} />
           </button>
-          <div>
+          <div className="qb-name-line">
             <button
               type="button"
               className="qb-name-btn"
-              onClick={() => question.uid && onOpenProfile?.(question.uid, nameFor(question.uid, question.displayName), photoFor(question.uid, question.photoURL))}
+              onClick={() => openProfile(question.uid, question.displayName, question.photoURL)}
             >
               <strong>{nameFor(question.uid, question.displayName)}</strong>
             </button>
             <time>{timeLabel(question.createdAt)}</time>
           </div>
-                <ImageViewer url={lightboxUrl} onClose={() => setLightboxUrl("")} />
         </div>
+        <ImageViewer url={lightboxUrl} onClose={() => setLightboxUrl("")} />
+
         {editingPost ? (
           <div className="qb-edit">
             <input className="qb-title" value={postTitle} onChange={(e) => setPostTitle(e.target.value)} />
@@ -734,7 +744,7 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
             {question.body && <ReplyText text={question.body} people={people} myUid={user?.uid} />}
           </>
         )}
-               {question.imageUrl && (
+        {question.imageUrl && (
           <button
             type="button"
             className="qb-photo-btn"
@@ -744,8 +754,11 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
             <img className="qb-photo" src={question.imageUrl} alt="" />
           </button>
         )}
-        <p className="qb-meta">{replies.length} {replies.length === 1 ? "reply" : "replies"} · {question.likeCount || 0} {(question.likeCount || 0) === 1 ? "spark" : "sparks"}</p>
-                <div className="qb-actions">
+        <p className="qb-meta">
+          {replies.length} {replies.length === 1 ? "reply" : "replies"} · {question.likeCount || 0}{" "}
+          {(question.likeCount || 0) === 1 ? "spark" : "sparks"}
+        </p>
+        <div className="qb-actions">
           {mine ? (
             (question.likeCount || 0) > 0 && (
               <span className="qb-spark-static" title="People this helped">
@@ -763,9 +776,7 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
             >
               <IconSpark />
               <span>{liked ? "Sparked" : "Spark"}</span>
-              {(question.likeCount || 0) > 0 && (
-                <span className="qb-spark-count">{question.likeCount}</span>
-              )}
+              {(question.likeCount || 0) > 0 && <span className="qb-spark-count">{question.likeCount}</span>}
             </button>
           )}
 
@@ -851,162 +862,171 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
               )}
             </div>
           )}
-       
         </div>
       </article>
 
       <div className="qb-replies">
         {replies.length === 0 && <p className="cc-muted">No replies yet.</p>}
         {replies.map((r) => (
-          <article key={r.id} className="qb-reply">
-            <button
-              type="button"
-              className="qb-person-btn"
-              aria-label={`Open ${nameFor(r.uid, r.displayName)}'s profile`}
-              onClick={() => r.uid && onOpenProfile?.(r.uid, nameFor(r.uid, r.displayName), photoFor(r.uid, r.photoURL))}
-            >
-              <Avatar photo={photoFor(r.uid, r.photoURL)} name={nameFor(r.uid, r.displayName)} />
-            </button>
-            <div>
+          <article key={r.id} data-rid={r.id} className={`qb-reply ${r.replyTo ? "has-reply" : ""}`}>
+            {r.replyTo && (() => {
+              const original = replies.find((x) => x.id === r.replyTo.id) || null;
+              const qUid = r.replyTo.uid || original?.uid || "";
+              const qBlocked = !!qUid && blocked.has(qUid);
+              const qName = nameFor(qUid, r.replyTo.displayName || original?.displayName);
+              const qPhoto = photoFor(qUid, r.replyTo.photoURL || original?.photoURL);
+              const qText = qBlocked ? "Message hidden" : plainLine(r.replyTo.text || original?.text) || "Reply";
+              return (
+                <div
+                  className="qb-replyto"
+                  role="button"
+                  tabIndex={0}
+                  title="Show the original reply"
+                  onClick={() => jumpToReply(r.replyTo.id)}
+                  onKeyDown={(e) => e.key === "Enter" && jumpToReply(r.replyTo.id)}
+                >
+                  <span className="qb-replyto-av" aria-hidden="true">
+                    {qPhoto && !qBlocked ? <img src={qPhoto} alt="" /> : <span>{qName.slice(0, 1).toUpperCase()}</span>}
+                  </span>
+                  <strong>{qBlocked ? "Blocked user" : qName}</strong>
+                  <span className="qb-replyto-text">{qText}</span>
+                </div>
+              );
+            })()}
+
+            <div className="qb-reply-row">
               <button
                 type="button"
-                className="qb-name-btn"
-                onClick={() => r.uid && onOpenProfile?.(r.uid, nameFor(r.uid, r.displayName), photoFor(r.uid, r.photoURL))}
+                className="qb-person-btn"
+                aria-label={`Open ${nameFor(r.uid, r.displayName)}'s profile`}
+                onClick={() => openProfile(r.uid, r.displayName, r.photoURL)}
               >
-                <strong>{nameFor(r.uid, r.displayName)}</strong>
+                <Avatar photo={photoFor(r.uid, r.photoURL)} name={nameFor(r.uid, r.displayName)} />
               </button>
-              <time>{timeLabel(r.createdAt)}{r.edited ? " · edited" : ""}</time>
-              {r.replyTo && (() => {
-                const original = replies.find((x) => x.id === r.replyTo.id) || null;
-                const qUid = r.replyTo.uid || original?.uid || "";
-                const qName = nameFor(qUid, r.replyTo.displayName || original?.displayName);
-                const qPhoto = photoFor(qUid, r.replyTo.photoURL || original?.photoURL);
-                return (
-                  <div className="qb-quote">
-                    <span className="qb-quote-avatar" aria-hidden="true">
-                      {qPhoto ? (
-                        <img src={qPhoto} alt="" />
-                      ) : (
-                        <span>{qName.slice(0, 1).toUpperCase()}</span>
-                      )}
-                    </span>
-                    <div className="qb-quote-body">
-                      <strong>{qUid && blocked.has(qUid) ? "Blocked user" : qName}</strong>
-                      <span>{qUid && blocked.has(qUid) ? "Message hidden" : r.replyTo.text}</span>
-                    </div>
-                  </div>
-                );
-              })()}
-              {editingReplyId === r.id ? (
-                <div className="qb-edit">
-                  <textarea value={editReplyText} onChange={(e) => setEditReplyText(e.target.value)} rows={2} />
-                  <button type="button" onClick={() => saveReply(r.id)}>Save</button>
-                  <button type="button" className="qb-ghost" onClick={() => setEditingReplyId(null)}>Cancel</button>
+
+              <div className="qb-reply-main">
+                <div className="qb-name-line">
+                  <button type="button" className="qb-name-btn" onClick={() => openProfile(r.uid, r.displayName, r.photoURL)}>
+                    <strong>{nameFor(r.uid, r.displayName)}</strong>
+                  </button>
+                  <time>{timeLabel(r.createdAt)}</time>
+                  {r.edited ? <em className="qb-edited">edited</em> : null}
                 </div>
-              ) : (
-                <ReplyText text={r.text} people={people} myUid={user?.uid} />
-              )}
-              <div className="qb-reply-actions">
-                {(() => {
-                  const count = Math.max(0, r.sparkCount || (r.sparkedBy || []).length || 0);
-                  const sparked = !!user && (r.sparkedBy || []).includes(user.uid);
-                  if (user?.uid === r.uid) {
-                    return count > 0 ? (
-                      <span className="qb-spark-static" title="People this helped">
+
+                {editingReplyId === r.id ? (
+                  <div className="qb-edit">
+                    <textarea value={editReplyText} onChange={(e) => setEditReplyText(e.target.value)} rows={2} />
+                    <button type="button" onClick={() => saveReply(r.id)}>Save</button>
+                    <button type="button" className="qb-ghost" onClick={() => setEditingReplyId(null)}>Cancel</button>
+                  </div>
+                ) : (
+                  <ReplyText text={r.text} people={people} myUid={user?.uid} />
+                )}
+
+                <div className="qb-reply-actions">
+                  {(() => {
+                    const count = Math.max(0, r.sparkCount || (r.sparkedBy || []).length || 0);
+                    const sparked = !!user && (r.sparkedBy || []).includes(user.uid);
+                    if (user?.uid === r.uid) {
+                      return count > 0 ? (
+                        <span className="qb-spark-static" title="People this helped">
+                          <IconSpark />
+                          {count}
+                        </span>
+                      ) : null;
+                    }
+                    return (
+                      <button
+                        type="button"
+                        className={`qb-spark ${sparked ? "on" : ""}`}
+                        onClick={() => onSpark(r)}
+                        aria-pressed={sparked}
+                        title={sparked ? "Remove Spark" : "This helped"}
+                      >
                         <IconSpark />
-                        {count}
-                      </span>
-                    ) : null;
-                  }
-                  return (
-                    <button
-                      type="button"
-                      className={`qb-spark ${sparked ? "on" : ""}`}
-                      onClick={() => onSpark(r)}
-                      aria-pressed={sparked}
-                      title={sparked ? "Remove Spark" : "This helped"}
-                    >
-                      <IconSpark />
-                      <span>{sparked ? "Sparked" : "Spark"}</span>
-                      {count > 0 && <span className="qb-spark-count">{count}</span>}
-                    </button>
-                  );
-                })()}
-                <button type="button" onClick={() => startReply(r)}>Reply</button>
-                {!!user && user.uid !== r.uid && (
-                  <div className="qb-menu-wrap">
-                    <button
-                      type="button"
-                      className="qb-more"
-                      onClick={() => setMenuId(menuId === r.id ? null : r.id)}
-                      aria-label="More actions"
-                      aria-expanded={menuId === r.id}
-                    >
-                      ⋯
-                    </button>
-                    {menuId === r.id && (
-                      <div className="qb-menu" role="menu">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setMenuId(null);
-                            setReportInfo({
-                              kind: "reply",
-                              communityId,
-                              boardId,
-                              questionId: question.id,
-                              contentId: r.id,
-                              contentUid: r.uid || "",
-                              contentName: nameFor(r.uid, r.displayName),
-                              preview: r.text || "",
-                            });
-                          }}
-                        >
-                          Report
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className="qb-menu-danger"
-                          onClick={() => {
-                            setMenuId(null);
-                            setBlockInfo({
-                              uid: r.uid,
-                              name: nameFor(r.uid, r.displayName),
-                              photo: photoFor(r.uid, r.photoURL),
-                            });
-                          }}
-                        >
-                          Block user
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {user?.uid === r.uid && (
-                  <div className="qb-menu-wrap">
-                    <button
-                      type="button"
-                      className="qb-more"
-                      onClick={() => setMenuId(menuId === r.id ? null : r.id)}
-                      aria-label="More actions"
-                      aria-expanded={menuId === r.id}
-                    >
-                      ⋯
-                    </button>
-                    {menuId === r.id && (
-                      <div className="qb-menu" role="menu">
-                        <button type="button" role="menuitem" onClick={() => { setMenuId(null); setEditingReplyId(r.id); setEditReplyText(r.text || ""); }}>
-                          Edit
-                        </button>
-                        <button type="button" role="menuitem" className="qb-menu-danger" onClick={() => { setMenuId(null); removeReply(r.id); }}>
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
+                        <span>{sparked ? "Sparked" : "Spark"}</span>
+                        {count > 0 && <span className="qb-spark-count">{count}</span>}
+                      </button>
+                    );
+                  })()}
+                  <button type="button" onClick={() => startReply(r)}>Reply</button>
+
+                  {!!user && user.uid !== r.uid && (
+                    <div className="qb-menu-wrap">
+                      <button
+                        type="button"
+                        className="qb-more"
+                        onClick={() => setMenuId(menuId === r.id ? null : r.id)}
+                        aria-label="More actions"
+                        aria-expanded={menuId === r.id}
+                      >
+                        ⋯
+                      </button>
+                      {menuId === r.id && (
+                        <div className="qb-menu" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuId(null);
+                              setReportInfo({
+                                kind: "reply",
+                                communityId,
+                                boardId,
+                                questionId: question.id,
+                                contentId: r.id,
+                                contentUid: r.uid || "",
+                                contentName: nameFor(r.uid, r.displayName),
+                                preview: r.text || "",
+                              });
+                            }}
+                          >
+                            Report
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="qb-menu-danger"
+                            onClick={() => {
+                              setMenuId(null);
+                              setBlockInfo({
+                                uid: r.uid,
+                                name: nameFor(r.uid, r.displayName),
+                                photo: photoFor(r.uid, r.photoURL),
+                              });
+                            }}
+                          >
+                            Block user
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {user?.uid === r.uid && (
+                    <div className="qb-menu-wrap">
+                      <button
+                        type="button"
+                        className="qb-more"
+                        onClick={() => setMenuId(menuId === r.id ? null : r.id)}
+                        aria-label="More actions"
+                        aria-expanded={menuId === r.id}
+                      >
+                        ⋯
+                      </button>
+                      {menuId === r.id && (
+                        <div className="qb-menu" role="menu">
+                          <button type="button" role="menuitem" onClick={() => { setMenuId(null); setEditingReplyId(r.id); setEditReplyText(r.text || ""); }}>
+                            Edit
+                          </button>
+                          <button type="button" role="menuitem" className="qb-menu-danger" onClick={() => { setMenuId(null); removeReply(r.id); }}>
+                            Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </article>
@@ -1021,8 +1041,8 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
         )}
         {replyTo && (
           <div className="qb-replying">
-            <span>Replying to {nameFor(replyTo.uid, replyTo.displayName)}: {String(replyTo.text || "").slice(0, 80)}</span>
-            <button type="button" onClick={() => setReplyTo(null)}>×</button>
+            <span>Replying to {nameFor(replyTo.uid, replyTo.displayName)}: {plainLine(replyTo.text).slice(0, 80)}</span>
+            <button type="button" onClick={() => setReplyTo(null)} aria-label="Cancel reply">×</button>
           </div>
         )}
         {suggestions.length > 0 && (
@@ -1060,16 +1080,14 @@ function QuestionDetail({ communityId, communityName = "", boardId, question, us
           </button>
         </form>
       </div>
+
       {reportInfo && (
         <ReportDialog
           info={reportInfo}
           user={user}
           onClose={() => setReportInfo(null)}
           onAlsoBlock={(i) =>
-            blockPerson(
-              { uid: i.contentUid, name: i.contentName, photo: photoFor(i.contentUid, "") },
-              communityId
-            )
+            blockPerson({ uid: i.contentUid, name: i.contentName, photo: photoFor(i.contentUid, "") }, communityId)
           }
         />
       )}

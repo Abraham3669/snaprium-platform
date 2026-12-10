@@ -3512,3 +3512,12 @@ code {
   .cc-feed .cc-jump { bottom: calc(8px + env(safe-area-inset-bottom, 0px) * 0); }
   .cc-feed .cc-jump.arrow-only { margin-right: 2px; }
 }
+
+
+
+
+/* reply preview: show the full name, cut the message text instead */
+.cc-reply strong {
+  flex: 0 0 auto;
+  max-width: 45%;
+}

@@ -1,3 +1,5 @@
+/* src/styles/question-board.css */
+
 /* ── Question board actions: cleaner colors ── */
 
 .qb-actions {
@@ -8,7 +10,7 @@
   margin-top: 10px;
 }
 
-/* Kill the old “everything is accent” look on action buttons */
+/* Kill the old "everything is accent" look on action buttons */
 .qb-actions button {
   background: var(--bg) !important;
   color: var(--text-primary) !important;
@@ -43,7 +45,6 @@
   color: var(--text-primary);
 }
 
-/* Liked */
 .qb-icon-btn.on {
   background: var(--icon-bg) !important;
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border)) !important;
@@ -60,7 +61,6 @@
   color: inherit;
 }
 
-/* Delete — quiet until hover */
 .qb-icon-btn.danger {
   background: var(--bg) !important;
   border-color: var(--border) !important;
@@ -106,8 +106,6 @@
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border)) !important;
 }
 
-
-
 .qb-photo-btn {
   display: block;
   margin: 12px 0 18px;
@@ -123,70 +121,6 @@
   pointer-events: none;
 }
 
-
-
-
-
-
-.qb-quote {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 6px 0;
-  padding: 6px 8px;
-  border-left: 3px solid var(--accent);
-  background: var(--icon-bg);
-  border-radius: 8px;
-  text-align: left;
-}
-
-.qb-quote-avatar {
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--surface);
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
-}
-
-.qb-quote-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  margin: 0;
-  border-radius: 50%;
-}
-
-.qb-quote-body {
-  min-width: 0;
-  flex: 1;
-  text-align: left;
-}
-
-.qb-quote-body strong {
-  display: block;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-}
-
-.qb-quote-body span {
-  display: block;
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-
-
 .qb-card-body {
   margin: 6px 0 0;
   color: var(--text-secondary);
@@ -200,8 +134,6 @@
   white-space: normal;
   word-break: break-word;
 }
-
-
 
 /* Header + list copy: left only */
 .qb-bar,
@@ -222,4 +154,197 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+/* =====================================================================
+   Name + time on one line, with a gap ("Maya  5m ago")
+   ===================================================================== */
+
+.qb-detail .qb-person {
+  align-items: center;
+}
+
+.qb-person-btn {
+  flex: 0 0 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.qb-person-btn:focus-visible,
+.qb-name-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.qb-detail .qb-name-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 0;
+  min-width: 0;
+}
+
+.qb-name-btn {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.qb-detail .qb-name-line strong {
+  display: inline;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.qb-name-btn:hover strong {
+  text-decoration: underline;
+}
+
+.qb-detail .qb-name-line time,
+.qb-edited {
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   Replies: the original sits small above your reply, joined by a line
+   (same look as replies in General chat)
+   ===================================================================== */
+
+.qb-replies .qb-reply {
+  display: block;
+}
+
+.qb-reply-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.qb-reply-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qb-detail .qb-replyto {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  margin: 0 0 10px 10px;             /* mini avatar centre lines up with the 40px avatar centre */
+  max-width: min(440px, calc(100% - 10px));
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.qb-replyto-av {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--icon-bg);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.qb-replyto-av img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* full name shows; only very long names get cut */
+.qb-detail .qb-replyto strong {
+  display: block;
+  flex: 0 0 auto;
+  max-width: 45%;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.qb-replyto-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+/* the line from the small avatar down to the reply avatar */
+.qb-detail .qb-replyto::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 21px;
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.qb-detail .qb-replyto:hover strong,
+.qb-detail .qb-replyto:hover .qb-replyto-text {
+  color: var(--text-primary);
+}
+
+.qb-detail .qb-replyto:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* tapping the small line flashes the original reply */
+.qb-replies .qb-reply.qb-flash {
+  animation: qb-flash 1.4s ease-out;
+}
+
+@keyframes qb-flash {
+  0%, 35% { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+  100%    { background: var(--surface); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qb-replies .qb-reply.qb-flash {
+    animation: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .qb-detail .qb-replyto {
+    max-width: calc(100% - 10px);
+  }
 }

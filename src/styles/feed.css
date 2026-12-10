@@ -160,6 +160,7 @@ button.fd-avatar { cursor: pointer; }
 .fd-strip-item { flex: none; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-primary); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: inherit; }
 .fd-strip-item span:last-child { max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fd-strip-item .fd-avatar { border: 2px solid var(--accent); padding: 2px; background-clip: content-box; }
+.fd-strip-item .fd-avatar img { border-radius: 50%; }
 .fd-strip-new { width: 52px; height: 52px; border-radius: 50%; border: 2px dashed var(--border); display: flex; align-items: center; justify-content: center; color: var(--text-secondary); }
 .fd-strip-new svg { width: 22px; height: 22px; }
 .fd-side { display: none; }
