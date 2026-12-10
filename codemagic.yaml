@@ -16,6 +16,7 @@ workflows:
         XCODE_PROJECT: ios/App/App.xcodeproj
         XCODE_SCHEME: App
         APP_STORE_APPLE_ID: 6814171428
+        APP_VERSION: "1.1"
       node: v22
       xcode: 26.6          # ← change this (or use "latest")
     scripts:
@@ -28,6 +29,13 @@ workflows:
 
       - name: Sync Capacitor iOS
         script: npx cap sync ios
+
+      - name: Set app version
+        script: |
+          set -e
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = $APP_VERSION;/g" "$XCODE_PROJECT/project.pbxproj"
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleShortVersionString $(MARKETING_VERSION)' ios/App/App/Info.plist
+          grep -n "MARKETING_VERSION" "$XCODE_PROJECT/project.pbxproj"
 
       - name: Enable push notifications (entitlement + AppDelegate)
         script: |
