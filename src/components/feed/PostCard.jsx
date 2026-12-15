@@ -11,7 +11,8 @@ import { kindLabel, topicLabel } from "../../lib/topics";
 import { timeAgo } from "../../lib/feedRank";
 import { deletePost, markSeen, recordView, hasViewed, noteViews, knownViews } from "../../lib/feed";
 import { formatDuration } from "../../lib/video";
-import LinkedText, { clampText, needsClamp } from "../../lib/linkify";
+import { clampText, needsClamp } from "../../lib/linkify";
+import RichText, { closeMarkers, stripMarkdown } from "../../lib/richText";
 
 const SITE = "https://snaprium.com";
 
@@ -192,7 +193,8 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   const isSaved = feed.saved.ids.has(post.id);
   const isFollowing = feed.following.has(post.uid);
   const long = !expanded && needsClamp(post.text, CLAMP, CLAMP_LINES);
-  const text = long && !more ? clampText(post.text, CLAMP, CLAMP_LINES) : post.text;
+  // closeMarkers shuts any **, ~~, ` or ``` that the cut-off left open, so "Show more" never shows broken formatting
+  const text = long && !more ? closeMarkers(clampText(post.text, CLAMP, CLAMP_LINES)) : post.text;
   const open = () => navigate(`/post/${post.id}`);
   // Tapping anywhere on the card (not on a button, menu or picture) opens the post with its replies, like Twitter.
   const openFromCard = (e) => {
@@ -290,7 +292,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
     const url = `${SITE}/post/${post.id}`;
     try {
       if (navigator.share && (Capacitor.isNativePlatform() || /Mobi|Android/i.test(navigator.userAgent))) {
-        await navigator.share({ title: "Snaprium", text: post.text.slice(0, 100), url });
+        await navigator.share({ title: "Snaprium", text: stripMarkdown(post.text).slice(0, 100), url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -366,7 +368,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
                       role="menuitem"
                       onClick={() => {
                         setMenu(false);
-                        feed.openReport({ kind: "post", contentId: post.id, contentUid: post.uid, contentName: name, preview: post.text });
+                        feed.openReport({ kind: "post", contentId: post.id, contentUid: post.uid, contentName: name, preview: stripMarkdown(post.text) });
                       }}
                     >
                       Report
@@ -392,7 +394,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
       </div>
 
       <div className="fd-body">
-        {text && <p className="fd-text"><LinkedText text={text} /></p>}
+        {text && <div className="fd-text fd-rich"><RichText text={text} /></div>}
         {long && (
           <button type="button" className="fd-more" onClick={() => setMore((v) => !v)}>
             {more ? "Show less" : "Show more"}

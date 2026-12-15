@@ -1,0 +1,245 @@
+/* src/styles/rich-text.css
+   Imported by src/lib/richText.js, so it loads everywhere RichText is used (feed, post page, replies, composer).
+   Part 1 styles formatted text as it appears in the feed. Part 2 is the live editor and its toolbar. */
+
+/* =====================================================================
+   1. Formatted text (what RichText renders) + the same look inside the editor
+   ===================================================================== */
+
+.fd-rt-p,
+.fd-editor p,
+.fd-editor > div {
+  margin: 0 0 0.7em;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.fd-rt-p { white-space: pre-line; }
+.fd-editor p,
+.fd-editor > div { white-space: pre-wrap; }
+
+.fd-rt-h,
+.fd-editor h1,
+.fd-editor h2,
+.fd-editor h3 {
+  margin: 0.95em 0 0.35em;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.fd-rt-h1, .fd-editor h1 { font-size: 1.3em; }
+.fd-rt-h2, .fd-editor h2 { font-size: 1.15em; }
+.fd-rt-h3, .fd-editor h3 { font-size: 1.05em; }
+
+.fd-rt-list,
+.fd-editor ul,
+.fd-editor ol {
+  margin: 0 0 0.7em;
+  padding-left: 1.5em;
+  line-height: 1.6;
+}
+ul.fd-rt-list, .fd-editor ul { list-style: disc; }
+ol.fd-rt-list, .fd-editor ol { list-style: decimal; }
+.fd-rt-list li,
+.fd-editor li {
+  margin: 0.15em 0;
+  padding-left: 0.2em;
+  overflow-wrap: anywhere;
+}
+.fd-rt-list li::marker,
+.fd-editor li::marker {
+  color: var(--text-secondary);
+}
+
+.fd-rt-quote,
+.fd-editor blockquote {
+  margin: 0 0 0.7em;
+  padding: 0.15em 0 0.15em 0.95em;
+  border-left: 3px solid var(--accent, #4f8cff);
+  color: var(--text-secondary);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.fd-editor blockquote p,
+.fd-editor blockquote div { margin: 0; }
+
+.fd-rt-pre,
+.fd-editor pre {
+  margin: 0 0 0.7em;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--icon-bg);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.fd-rt-pre code,
+.fd-editor pre code {
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+
+.fd-rt-code,
+.fd-editor code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--icon-bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.fd-rt-hr,
+.fd-editor hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.fd-rt-p:last-child,
+.fd-rt-list:last-child,
+.fd-rt-quote:last-child,
+.fd-rt-pre:last-child,
+.fd-editor > :last-child {
+  margin-bottom: 0;
+}
+.fd-rt-h:first-child,
+.fd-editor > h1:first-child,
+.fd-editor > h2:first-child,
+.fd-editor > h3:first-child {
+  margin-top: 0;
+}
+
+.fd-ext,
+.fd-editor a {
+  color: var(--accent, #4f8cff);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================================
+   2. The live editor
+   ===================================================================== */
+
+.fd-editor-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fd-editor {
+  min-height: 9.5em;
+  max-height: min(46vh, 420px);
+  padding: 2px 4px 2px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  outline: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  caret-color: var(--accent, #4f8cff);
+  font: inherit;
+  font-size: 1rem;
+  word-break: break-word;
+  -webkit-user-modify: read-write;
+}
+
+.fd-editor b,
+.fd-editor strong { font-weight: 700; }
+
+.fd-editor-ph {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  right: 0;
+  color: var(--text-secondary);
+  opacity: 0.85;
+  line-height: 1.6;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* =====================================================================
+   3. Formatting toolbar
+   ===================================================================== */
+
+.fd-tb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fd-tb::-webkit-scrollbar { display: none; }
+
+.fd-tb-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.fd-tb-sep {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+
+.fd-tb-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.fd-tb-btn svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.fd-tb-btn:hover {
+  background: var(--icon-bg);
+  color: var(--text-primary);
+}
+
+.fd-tb-btn.on {
+  background: color-mix(in srgb, var(--accent, #4f8cff) 16%, transparent);
+  color: var(--accent, #4f8cff);
+}
+
+.fd-tb-btn:focus-visible {
+  outline: 2px solid var(--accent, #4f8cff);
+  outline-offset: 1px;
+}
+
+.fd-tb-b { font-weight: 800; }
+.fd-tb-i { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 16px; }
+.fd-tb-s { text-decoration: line-through; }
+
+@media (max-width: 700px) {
+  .fd-tb-btn { width: 38px; height: 36px; }
+  .fd-editor { min-height: 8em; font-size: 16px; }
+}

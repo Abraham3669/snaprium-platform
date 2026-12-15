@@ -1,4 +1,7 @@
 // src/components/feed/Composer.jsx  -  "Share something" window
+// The text box is now a live editor: bold, headings, lists, quotes, code and links show formatted RIGHT WHERE YOU TYPE
+// (no preview step). Pasted formatted text keeps its formatting. What is saved and posted is still plain markdown text,
+// so the feed (RichText) and the 'text' field in the database keep working exactly as before.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "react-toastify";
@@ -7,6 +10,7 @@ import { POST_KINDS, TOPICS } from "../../lib/topics";
 import { LIMITS, checkPostInput, compressPostImage, createPost } from "../../lib/feed";
 import { useMyHandle } from "../../lib/handles";
 import { VIDEO_ENABLED, prepareVideo, uploadVideo, deleteVideoFiles, formatDuration } from "../../lib/video";
+import { HAS_FORMATTING, htmlToMarkdown, markdownToHtml, parseBlocks } from "../../lib/richText";
 import Avatar from "./Avatar";
 import HandleDialog from "./HandleDialog";
 import { CloseIcon, ImageIcon } from "./Icons";
@@ -18,6 +22,16 @@ const VideoIcon = () => (
   </svg>
 );
 
+// small toolbar icons
+const Ico = ({ children }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
+const ListUlIcon = () => (<Ico><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" /><circle cx="4.5" cy="12" r="1" /><circle cx="4.5" cy="18" r="1" /></Ico>);
+const ListOlIcon = () => (<Ico><path d="M10 6h10M10 12h10M10 18h10" /><path d="M4 5l1.5-1v4M3.5 13.5c0-1 2.5-1 2.5 0.2 0 1-2.5 1.8-2.5 2.8h2.7M3.5 19.5h2.2l-1 1.2c1 0 1.3.5 1.3 1 0 .8-.8 1.1-1.6 1.1-.4 0-.8-.1-1-.3" /></Ico>);
+const QuoteIcon = () => (<Ico><path d="M6 17V9a4 4 0 0 1 4-4M14 17V9a4 4 0 0 1 4-4" /><path d="M5 17h2M13 17h2" /></Ico>);
+const CodeIcon = () => (<Ico><path d="M8 7l-5 5 5 5M16 7l5 5-5 5" /></Ico>);
+const LinkIcon = () => (<Ico><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1" /></Ico>);
+
 const DRAFT_KEY = "snaprium_feed_draft_v1";
 const loadDraft = () => {
   try {
@@ -27,11 +41,53 @@ const loadDraft = () => {
   }
 };
 
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const cmd = (name, value = null) => {
+  try {
+    return document.execCommand(name, false, value);
+  } catch {
+    return false;
+  }
+};
+const state = (name) => {
+  try {
+    return document.queryCommandState(name);
+  } catch {
+    return false;
+  }
+};
+const placeCaretEnd = (el) => {
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  r.collapse(false);
+  const s = window.getSelection();
+  s.removeAllRanges();
+  s.addRange(r);
+};
+
+function TbBtn({ cls = "", on, label, onClick, children }) {
+  return (
+    <button
+      type="button"
+      className={`fd-tb-btn ${cls} ${on ? "on" : ""}`}
+      aria-label={label}
+      title={label}
+      aria-pressed={!!on}
+      onMouseDown={(e) => e.preventDefault()} // keep the selection inside the editor
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 // defaultKind "post" = a normal post (nothing picked). Only the Ask button opens it on "question".
 export default function Composer({ user, defaultKind = "post", onClose, onPosted }) {
   const draft = useRef(loadDraft()).current;
   const [kind, setKind] = useState(defaultKind || "post");
-  const [text, setText] = useState(draft.text || "");
+  const [text, setText] = useState(draft.text || ""); // markdown, same as before
+  const [empty, setEmpty] = useState(!String(draft.text || "").trim());
+  const [active, setActive] = useState({ bold: false, italic: false, strike: false, block: "", list: "" });
   const [topics, setTopics] = useState(draft.topics || []);
   const [images, setImages] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -46,10 +102,20 @@ export default function Composer({ user, defaultKind = "post", onClose, onPosted
   askRef.current = askHandle;
   const fileRef = useRef(null);
   const videoRef = useRef(null);
-  const areaRef = useRef(null);
+  const areaRef = useRef(null); // the live editor (a contentEditable div)
+
+  // Put the saved draft into the editor once, then focus it with the caret at the end.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    cmd("defaultParagraphSeparator", "p");
+    if (draft.text) el.innerHTML = markdownToHtml(draft.text);
+    el.focus();
+    placeCaretEnd(el);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
-    areaRef.current?.focus();
     const k = (e) => e.key === "Escape" && !busy && !askRef.current && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
@@ -61,6 +127,133 @@ export default function Composer({ user, defaultKind = "post", onClose, onPosted
       localStorage.setItem(DRAFT_KEY, JSON.stringify({ text, topics }));
     } catch {}
   }, [text, topics]);
+
+  // ---------- editor <-> markdown ----------
+  const sync = () => {
+    const el = areaRef.current;
+    if (!el) return;
+    const plain = el.textContent.replace(/\u200b/g, "").trim();
+    setEmpty(!plain);
+    setText(plain ? htmlToMarkdown(el.innerHTML) : "");
+    setHint("");
+  };
+
+  // Which buttons light up for the place where the caret is.
+  const readActive = () => {
+    const el = areaRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return;
+    const n = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    const blk = n && n.closest("h1,h2,h3,blockquote,pre");
+    const lst = n && n.closest("ul,ol");
+    const block = blk && el.contains(blk) ? blk.tagName.toLowerCase() : "";
+    setActive({
+      bold: !block.startsWith("h") && state("bold"),
+      italic: state("italic"),
+      strike: state("strikeThrough"),
+      block,
+      list: lst && el.contains(lst) ? lst.tagName.toLowerCase() : "",
+    });
+  };
+
+  useEffect(() => {
+    document.addEventListener("selectionchange", readActive);
+    return () => document.removeEventListener("selectionchange", readActive);
+  }, []);
+
+  const run = (fn) => {
+    areaRef.current?.focus();
+    fn();
+    sync();
+    readActive();
+  };
+
+  const toggleHeading = (n) => run(() => cmd("formatBlock", active.block === `h${n}` ? "<p>" : `<h${n}>`));
+  const toggleQuote = () => run(() => (active.block === "blockquote" ? cmd("outdent") : cmd("formatBlock", "<blockquote>")));
+  const toggleCode = () =>
+    run(() => {
+      const sel = window.getSelection();
+      const n = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+      const inCode = n && n.closest("code");
+      if (active.block === "pre") return cmd("formatBlock", "<p>");
+      if (inCode) {
+        const t = document.createTextNode(inCode.textContent);
+        inCode.replaceWith(t);
+        return sel.collapse(t, t.length);
+      }
+      if (sel.isCollapsed || sel.toString().includes("\n")) return cmd("formatBlock", "<pre>");
+      cmd("insertHTML", `<code>${esc(sel.toString())}</code>`);
+    });
+
+  const addLink = () => {
+    const el = areaRef.current;
+    const sel = window.getSelection();
+    const saved = sel.rangeCount && el.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+    const label = saved ? saved.toString() : "";
+    let url = (window.prompt("Link address", "https://") || "").trim();
+    if (!url || url === "https://") return;
+    if (!/^(https?:\/\/|mailto:)/i.test(url)) url = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(url) ? `mailto:${url}` : `https://${url}`;
+    el.focus();
+    if (saved) {
+      sel.removeAllRanges();
+      sel.addRange(saved);
+    }
+    if (label) cmd("createLink", url);
+    else cmd("insertHTML", `<a href="${esc(url)}">${esc(url)}</a>`);
+    sync();
+  };
+
+  // Paste: formatted text from websites, Docs, Word, Notes... keeps its bold, headings, lists and links.
+  // Plain text that is written in markdown (**bold**, # Title, - item) is formatted straight away too.
+  const onPaste = (e) => {
+    e.preventDefault();
+    const cd = e.clipboardData;
+    if (!cd) return;
+    const html = cd.getData("text/html");
+    const plain = cd.getData("text/plain");
+    const md = html && HAS_FORMATTING.test(html) ? htmlToMarkdown(html) : plain;
+    if (!md) return;
+    const blocks = parseBlocks(md);
+    let out = markdownToHtml(md);
+    if (blocks.length === 1 && blocks[0].t === "p") out = out.replace(/^<p>/, "").replace(/<\/p>$/, "");
+    cmd("insertHTML", out);
+    sync();
+  };
+
+  // Type "# ", "## ", "### ", "- ", "* ", "1. " or "> " at the start of a line and it turns into that format.
+  const onKeyDown = (e) => {
+    const el = areaRef.current;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      addLink();
+      return;
+    }
+    if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return;
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return;
+    let blk = sel.anchorNode;
+    if (!blk || blk === el) return;
+    while (blk && blk.parentNode !== el) blk = blk.parentNode;
+    if (!blk || blk.nodeName === "PRE" || blk.nodeName === "UL" || blk.nodeName === "OL") return;
+    const r = document.createRange();
+    r.selectNodeContents(blk);
+    r.setEnd(sel.anchorNode, sel.anchorOffset);
+    const before = r.toString();
+    if ((blk.textContent || "") !== before) return;
+    let apply = null;
+    if (/^#{1,3}$/.test(before)) apply = () => cmd("formatBlock", `<h${before.length}>`);
+    else if (/^[-*•]$/.test(before)) apply = () => cmd("insertUnorderedList");
+    else if (/^\d+[.)]$/.test(before)) apply = () => cmd("insertOrderedList");
+    else if (before === ">") apply = () => cmd("formatBlock", "<blockquote>");
+    if (!apply) return;
+    e.preventDefault();
+    sel.removeAllRanges();
+    sel.addRange(r);
+    cmd("delete");
+    apply();
+    sync();
+    readActive();
+  };
 
   const toggleTopic = (id) =>
     setTopics((cur) => (cur.includes(id) ? cur.filter((t) => t !== id) : cur.length >= LIMITS.topics ? cur : [...cur, id]));
@@ -167,20 +360,51 @@ export default function Composer({ user, defaultKind = "post", onClose, onPosted
           ))}
         </div>
 
+        <div className="fd-tb" role="toolbar" aria-label="Text formatting">
+          <div className="fd-tb-group">
+            <TbBtn cls="fd-tb-b" label="Bold (Ctrl+B)" on={active.bold} onClick={() => run(() => cmd("bold"))}>B</TbBtn>
+            <TbBtn cls="fd-tb-i" label="Italic (Ctrl+I)" on={active.italic} onClick={() => run(() => cmd("italic"))}>I</TbBtn>
+            <TbBtn cls="fd-tb-s" label="Strikethrough" on={active.strike} onClick={() => run(() => cmd("strikeThrough"))}>S</TbBtn>
+          </div>
+          <span className="fd-tb-sep" />
+          <div className="fd-tb-group">
+            <TbBtn label="Big heading" on={active.block === "h1"} onClick={() => toggleHeading(1)}>H1</TbBtn>
+            <TbBtn label="Heading" on={active.block === "h2"} onClick={() => toggleHeading(2)}>H2</TbBtn>
+            <TbBtn label="Small heading" on={active.block === "h3"} onClick={() => toggleHeading(3)}>H3</TbBtn>
+          </div>
+          <span className="fd-tb-sep" />
+          <div className="fd-tb-group">
+            <TbBtn label="Bulleted list" on={active.list === "ul"} onClick={() => run(() => cmd("insertUnorderedList"))}><ListUlIcon /></TbBtn>
+            <TbBtn label="Numbered list" on={active.list === "ol"} onClick={() => run(() => cmd("insertOrderedList"))}><ListOlIcon /></TbBtn>
+            <TbBtn label="Quote" on={active.block === "blockquote"} onClick={toggleQuote}><QuoteIcon /></TbBtn>
+          </div>
+          <span className="fd-tb-sep" />
+          <div className="fd-tb-group">
+            <TbBtn label="Code" on={active.block === "pre"} onClick={toggleCode}><CodeIcon /></TbBtn>
+            <TbBtn label="Link (Ctrl+K)" onClick={addLink}><LinkIcon /></TbBtn>
+          </div>
+        </div>
+
         <div className="fd-compose-row">
           <Avatar name={user?.displayName} photo={mine.card?.photoURL || (user?.photoURL && user.photoURL.length < 400 ? user.photoURL : "")} size={40} />
-          <textarea
-            ref={areaRef}
-            value={text}
-            maxLength={LIMITS.text + 200}
-            onChange={(e) => {
-              setText(e.target.value);
-              if (hint) setHint("");
-            }}
-            placeholder={placeholder}
-            rows={6}
-            aria-label="Post text"
-          />
+          <div className="fd-editor-wrap">
+            {empty && <div className="fd-editor-ph" aria-hidden="true">{placeholder}</div>}
+            <div
+              ref={areaRef}
+              className="fd-editor"
+              contentEditable
+              suppressContentEditableWarning
+              role="textbox"
+              aria-multiline="true"
+              aria-label="Post text"
+              spellCheck
+              onInput={sync}
+              onPaste={onPaste}
+              onKeyDown={onKeyDown}
+              onKeyUp={readActive}
+              onMouseUp={readActive}
+            />
+          </div>
         </div>
 
         {hint && <p className="fd-compose-hint" role="alert">{hint}</p>}
