@@ -538,3 +538,6 @@ button.fd-avatar { cursor: pointer; }
 }
 /* iPhone app */
 .native-app .fd-vpost { --fd-vmax: min(480px, 58vh); }
+
+
+.fd-li-main em.fd-first { color: var(--accent); font-weight: 600; }

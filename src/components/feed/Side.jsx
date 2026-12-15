@@ -124,12 +124,12 @@ export function RightColumn({ uid, circles, pool }) {
 
       {waiting.length > 0 && (
         <section className="fd-panel">
-          <h3>Waiting for an answer</h3>
+                <h3>Questions you can answer</h3>
           <ul className="fd-list">
             {waiting.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => navigate(`/post/${p.id}`)}>
-                  <span className="fd-li-main"><strong className="clamp2">{plainText(p.text)}</strong><em>{p.replyCount ? `${p.replyCount} repl${p.replyCount === 1 ? "y" : "ies"}` : "No replies yet"}</em></span>
+                  <span className="fd-li-main"><strong className="clamp2">{plainText(p.text)}</strong><em className={p.replyCount ? "" : "fd-first"}>{p.replyCount ? `${p.replyCount} repl${p.replyCount === 1 ? "y" : "ies"}` : "Share your answer"}</em></span>
                 </button>
               </li>
             ))}
