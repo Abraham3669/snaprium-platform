@@ -546,3 +546,19 @@ button.fd-avatar { cursor: pointer; }
 .fd-text.fd-rich { white-space: normal; }
 
 
+
+
+
+
+
+
+
+/* Post pictures and videos: modern, slightly rounded (change the number to compare) */
+:root { --fd-media-radius: 10px; }
+
+.fd-media,
+.fd-video,
+.fd-thumbs,
+.fd-lightbox img {
+  border-radius: var(--fd-media-radius) !important;
+}
