@@ -50,8 +50,8 @@ export function GuestBanner({ compact = false }) {
   const goAuth = useGoAuth();
   return (
     <section className={`fd-guest ${compact ? "compact" : ""}`} aria-label="Join Snaprium">
-      <h3>Learn together on Snaprium</h3>
-      <p>Ask questions, share what you learn and join circles of people learning the same things.</p>
+      <h3>Learn. Ask. Grow together.</h3>
+      <p>Get answers to what you're curious about, share what you learn, and join circles where people exchange ideas and grow together.</p>
       <div className="fd-guest-actions">
         <button type="button" className="fd-btn primary" onClick={() => goAuth("/signup")}>Sign up</button>
         <button type="button" className="fd-btn" onClick={() => goAuth("/login")}>Log in</button>
