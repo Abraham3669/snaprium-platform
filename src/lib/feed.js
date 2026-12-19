@@ -196,6 +196,21 @@ export async function deletePost(id, media) {
   await deleteVideoFiles(files); // never throws; does nothing for posts without a video
 }
 
+
+/** Edits the text of your own post. Type, topics, pictures and video stay as they are. Resolves the saved text. */
+export async function updatePost({ post, me, text }) {
+  if (!me || !post?.id || post.uid !== me) throw new Error("Sign in first");
+  const body = clip(text, LIMITS.text);
+  const hasMedia = Array.isArray(post.media) && post.media.length > 0;
+  if (!body && !hasMedia) throw new Error("Write something first");
+  if (post.kind === "question" && body.length < 8) throw new Error("Add a bit more so people can help");
+  await updateDoc(doc(db, "posts", post.id), { text: body, editedAt: serverTimestamp() });
+  return body;
+}
+
+
+
+
 /** Live copy of one post (counters update while you look at it). */
 export function subscribePost(id, cb) {
   if (!id) return () => {};

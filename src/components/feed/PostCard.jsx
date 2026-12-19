@@ -9,7 +9,8 @@ import { CloseIcon, ReplyIcon, SaveIcon, ShareIcon, SparkIcon } from "./Icons";
 import { useFeed } from "./FeedContext";
 import { kindLabel, topicLabel } from "../../lib/topics";
 import { timeAgo } from "../../lib/feedRank";
-import { deletePost, markSeen, recordView, hasViewed, noteViews, knownViews } from "../../lib/feed";
+import { deletePost, updatePost, LIMITS, markSeen, recordView, hasViewed, noteViews, knownViews } from "../../lib/feed";
+import { isClean, FILTER_MESSAGE } from "../../lib/contentFilter";
 import { formatDuration } from "../../lib/video";
 import { clampText, needsClamp } from "../../lib/linkify";
 import RichText, { closeMarkers, stripMarkdown } from "../../lib/richText";
@@ -175,10 +176,15 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   const narrow = useNarrow();
   const tiny = useNarrow("(max-width: 380px)"); // small phones: big counts lose the word "views" so the row never squeezes
   const ref = useRef(null);
+  const editRef = useRef(null);
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
   const [zoom, setZoom] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [override, setOverride] = useState(null); // the text you just saved, so a list that has not refreshed still shows it
 
   const mine = post.uid === feed.me;
   const name = profile?.displayName || post.authorName || "Member";
@@ -192,13 +198,18 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   }, [post.id, post.viewCount]);
   const isSaved = feed.saved.ids.has(post.id);
   const isFollowing = feed.following.has(post.uid);
-  const long = !expanded && needsClamp(post.text, CLAMP, CLAMP_LINES);
+  const media = Array.isArray(post.media) ? post.media : [];
+  const baseText = override !== null ? override : post.text;
+  const edited = !!post.editedAt || override !== null;
+  const long = !expanded && needsClamp(baseText, CLAMP, CLAMP_LINES);
   // closeMarkers shuts any **, ~~, ` or ``` that the cut-off left open, so "Show more" never shows broken formatting
-  const text = long && !more ? closeMarkers(clampText(post.text, CLAMP, CLAMP_LINES)) : post.text;
+  const text = long && !more ? closeMarkers(clampText(baseText, CLAMP, CLAMP_LINES)) : baseText;
+  const draftBody = draft.trim();
+  const canSave = !saving && (draftBody.length > 0 || media.length > 0) && draftBody !== String(baseText || "").trim();
   const open = () => navigate(`/post/${post.id}`);
   // Tapping anywhere on the card (not on a button, menu or picture) opens the post with its replies, like Twitter.
   const openFromCard = (e) => {
-    if (e.target.closest("button, a, textarea, input, video, .fd-menu, .fd-confirm")) return;
+    if (e.target.closest("button, a, textarea, input, video, .fd-menu, .fd-confirm, .fd-edit")) return;
     if (window.getSelection && String(window.getSelection()).length > 0) return; // they were selecting text
     open();
   };
@@ -288,11 +299,64 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
     return () => document.removeEventListener("pointerdown", close);
   }, [menu]);
 
+  // Editing: the box grows with the text (up to a limit), and the cursor starts at the end.
+  useEffect(() => {
+    const el = editRef.current;
+    if (!editing || !el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
+  }, [editing, draft]);
+  useEffect(() => {
+    const el = editRef.current;
+    if (!editing || !el) return;
+    el.focus({ preventScroll: false });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [editing]);
+
+  const startEdit = () => {
+    setMenu(false);
+    setDraft(String(baseText || ""));
+    setMore(false);
+    setEditing(true);
+  };
+  const cancelEdit = () => {
+    if (saving) return;
+    setEditing(false);
+  };
+  const saveEdit = async () => {
+    if (!canSave) return;
+    if (!isClean(draftBody)) {
+      toast.error(FILTER_MESSAGE);
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await updatePost({ post, me: feed.me, text: draftBody });
+      setOverride(saved);
+      setEditing(false);
+      toast.success("Post updated");
+    } catch (err) {
+      console.warn("[edit post]", err?.code || "", err?.message || err);
+      toast.error(err?.code ? "Could not save. Please try again." : err?.message || "Could not save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const onEditKey = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      cancelEdit();
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent?.isComposing) {
+      e.preventDefault();
+      saveEdit();
+    }
+  };
+
   const share = async () => {
     const url = `${SITE}/post/${post.id}`;
     try {
       if (navigator.share && (Capacitor.isNativePlatform() || /Mobi|Android/i.test(navigator.userAgent))) {
-        await navigator.share({ title: "Snaprium", text: stripMarkdown(post.text).slice(0, 100), url });
+        await navigator.share({ title: "Snaprium", text: stripMarkdown(baseText).slice(0, 100), url });
         return;
       }
       await navigator.clipboard.writeText(url);
@@ -327,7 +391,6 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
   // phones: slimmer buttons that never break their label onto two lines
   const tight = narrow ? { padding: "8px 8px", gap: 4, whiteSpace: "nowrap" } : undefined;
   const waiting = post.kind === "question" && !post.answered;
-  const media = Array.isArray(post.media) ? post.media : [];
 
   return (
     <article
@@ -344,6 +407,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
           <button type="button" className="fd-name" onClick={openAuthor}>{name}</button>
           <span className="fd-meta">
             {profile?.handle ? `@${profile.handle} · ` : ""}{timeAgo(post.createdAt)}
+            {edited ? " · Edited" : ""}
             {post._local ? " · posting…" : ""}
           </span>
         </div>
@@ -358,7 +422,10 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
             {menu && (
               <div className="fd-menu" role="menu">
                 {mine ? (
-                  <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); setConfirmDelete(true); }}>Delete post</button>
+                  <>
+                    {!post._local && <button type="button" role="menuitem" onClick={startEdit}>Edit post</button>}
+                    <button type="button" role="menuitem" className="danger" onClick={() => { setMenu(false); setConfirmDelete(true); }}>Delete post</button>
+                  </>
                 ) : (
                   <>
                     {isFollowing && <button type="button" role="menuitem" onClick={() => { setMenu(false); feed.toggleFollow(post.uid); }}>Unfollow {name}</button>}
@@ -368,7 +435,7 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
                       role="menuitem"
                       onClick={() => {
                         setMenu(false);
-                        feed.openReport({ kind: "post", contentId: post.id, contentUid: post.uid, contentName: name, preview: stripMarkdown(post.text) });
+                        feed.openReport({ kind: "post", contentId: post.id, contentUid: post.uid, contentName: name, preview: stripMarkdown(baseText) });
                       }}
                     >
                       Report
@@ -394,11 +461,33 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
       </div>
 
       <div className="fd-body">
-        {text && <div className="fd-text fd-rich"><RichText text={text} /></div>}
-        {long && (
-          <button type="button" className="fd-more" onClick={() => setMore((v) => !v)}>
-            {more ? "Show less" : "Show more"}
-          </button>
+        {editing ? (
+          <div className="fd-edit">
+            <textarea
+              ref={editRef}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onEditKey}
+              maxLength={LIMITS.text}
+              rows={3}
+              disabled={saving}
+              aria-label="Edit your post"
+            />
+            <div className="fd-edit-foot">
+              {draft.length > LIMITS.text - 500 && <span className="fd-count warn">{LIMITS.text - draft.length}</span>}
+              <button type="button" className="fd-btn" onClick={cancelEdit} disabled={saving}>Cancel</button>
+              <button type="button" className="fd-btn primary" onClick={saveEdit} disabled={!canSave}>{saving ? "Saving…" : "Save"}</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {text && <div className="fd-text fd-rich"><RichText text={text} /></div>}
+            {long && (
+              <button type="button" className="fd-more" onClick={() => setMore((v) => !v)}>
+                {more ? "Show less" : "Show more"}
+              </button>
+            )}
+          </>
         )}
         {media.length > 0 && media[0].type === "video" && <VideoPlayer m={media[0]} />}
         {media.length > 0 && media[0].type !== "video" && (
@@ -441,7 +530,8 @@ export default function PostCard({ post, profile, expanded = false, onRemoved, t
         </button>
         {(mine || SHOW_VIEWS_TO_EVERYONE) && views > 0 && (
           <span
-            className="fd-views"
+                       className="fd-views link"
+            onClick={(e) => { e.stopPropagation(); navigate("/stats"); }}
             title={`${views.toLocaleString()} view${views === 1 ? "" : "s"}`}
             style={{ display: "inline-flex", alignItems: "center", fontSize: narrow ? "0.8rem" : "0.88rem", fontWeight: 700, color: "var(--text-secondary)", whiteSpace: "nowrap", padding: narrow ? "8px 4px" : "8px 10px" }}
           >

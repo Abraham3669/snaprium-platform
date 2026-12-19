@@ -562,3 +562,104 @@ button.fd-avatar { cursor: pointer; }
 .fd-lightbox img {
   border-radius: var(--fd-media-radius) !important;
 }
+
+
+
+
+/* ===== Reply ⋯ menu (Delete / Report / Block). It reuses .fd-menu-wrap, .fd-menu and .fd-dots from the post menu. ===== */
+
+/* All platforms: the dots sit at the right end of the reply's name row */
+.fd-reply-head .fd-menu-wrap { margin-left: auto; flex: none; }
+.fd-reply-head .fd-reply-more { width: 30px; height: 30px; color: var(--text-secondary); }
+.fd-reply-head .fd-menu { top: 32px; z-index: 60; }
+
+/* COMPUTER only */
+@media (min-width: 1024px) {
+  .fd-reply-head .fd-reply-more:hover { color: var(--text-primary); }
+}
+
+/* PHONE and tablet browser only: bigger tap targets */
+@media (max-width: 1023.98px) {
+  .fd-reply-head .fd-reply-more { width: 36px; height: 36px; margin-right: -8px; }
+  .fd-reply-head .fd-menu { min-width: 200px; }
+  .fd-reply-head .fd-menu button { padding: 13px 14px; font-size: 0.95rem; }
+}
+
+/* iPHONE APP only */
+.native-app .fd-reply-head .fd-menu { z-index: 900; }
+.native-app .fd-reply-head .fd-menu button { padding: 14px 14px; }
+
+
+/* ===== Editing a post (the text box that replaces the post text) ===== */
+
+/* All platforms */
+.fd-edit { margin: 4px 0 6px; }
+.fd-edit textarea { display: block; width: 100%; box-sizing: border-box; resize: none; min-height: 90px; max-height: 420px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--icon-bg)); color: var(--text-primary); font: inherit; font-size: 0.97rem; line-height: 1.5; outline: none; overflow-y: auto; }
+.fd-edit textarea:focus { border-color: var(--accent); }
+.fd-edit textarea:disabled { opacity: 0.6; }
+.fd-edit-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+/* COMPUTER only */
+@media (min-width: 1024px) {
+  .fd-edit textarea { min-height: 110px; }
+}
+
+/* PHONE and tablet browser only: 16px stops iOS from zooming in when you tap the box */
+@media (max-width: 1023.98px) {
+  .fd-edit textarea { font-size: 16px; }
+  .fd-edit-foot .fd-btn { min-height: 40px; padding: 8px 18px; }
+}
+
+/* iPHONE APP only */
+.native-app .fd-edit textarea { font-size: 16px; }
+.native-app .fd-edit-foot { padding-bottom: 2px; }
+
+
+
+
+
+/* ===== Stats page (/stats). Classes start with st- so nothing else is touched. ===== */
+
+/* All platforms */
+.fd-views.link { cursor: pointer; }
+.st-title { margin: 6px 0 0; font-size: 1.3rem; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.st-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.st-card span { color: var(--text-secondary); font-size: 0.82rem; font-weight: 600; }
+.st-card strong { font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.st-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.st-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 4px 16px 16px; margin-bottom: 8px; }
+.st-h2 { margin-left: 0; margin-right: 0; }
+.st-insights { display: grid; gap: 10px; }
+.st-insights div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.st-insights span { color: var(--text-secondary); font-size: 0.9rem; }
+.st-insights strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.st-best { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 14px; text-align: left; border: 1px solid var(--border); background: var(--surface-2, var(--icon-bg)); color: var(--text-primary); border-radius: 12px; padding: 12px 14px; font: inherit; cursor: pointer; }
+.st-best-label { color: var(--accent); font-size: 0.78rem; font-weight: 700; }
+.st-best-text { font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.st-sorts { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin-bottom: 10px; }
+.st-sorts::-webkit-scrollbar { display: none; }
+.st-sorts .fd-chip { flex: none; }
+.st-list { list-style: none; margin: 0; padding: 0; }
+.st-list li { margin-bottom: 10px; }
+.st-row { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); border-radius: 16px; padding: 12px 14px; font: inherit; cursor: pointer; }
+.st-row-text { font-size: 0.95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.st-row-nums { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--text-secondary); font-size: 0.86rem; }
+.st-row-nums strong { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+/* COMPUTER only */
+@media (min-width: 1024px) {
+  .st-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .st-card:last-child:nth-child(odd) { grid-column: auto; }
+  .st-row:hover, .st-best:hover { background: var(--surface-2, var(--icon-bg)); }
+}
+
+/* PHONE and tablet browser only: edge to edge page, room for the bottom bar */
+@media (max-width: 1023.98px) {
+  .st-page { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .st-body { padding: 0 16px; }
+  .st-row:active, .st-best:active { background: var(--icon-bg); }
+}
+
+/* iPHONE APP only */
+.native-app .st-page { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }

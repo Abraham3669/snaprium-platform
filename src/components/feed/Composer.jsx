@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
 import { isClean, FILTER_MESSAGE } from "../../lib/contentFilter";
 import { POST_KINDS, TOPICS } from "../../lib/topics";
 import { LIMITS, checkPostInput, compressPostImage, createPost } from "../../lib/feed";
@@ -81,9 +82,31 @@ function TbBtn({ cls = "", on, label, onClick, children }) {
   );
 }
 
+
+// The message shown after posting: "Posted" and a View button that opens the new post.
+// (react-toastify passes closeToast into it.)
+function PostedToast({ onView, closeToast }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+      <span style={{ fontWeight: 600 }}>Posted</span>
+      <button
+        type="button"
+        onClick={() => {
+          closeToast?.();
+          onView();
+        }}
+        style={{ border: 0, background: "none", padding: "4px 2px", color: "inherit", fontWeight: 800, fontSize: "0.95rem", textDecoration: "underline", textUnderlineOffset: 3, cursor: "pointer", fontFamily: "inherit" }}
+      >
+        View
+      </button>
+    </div>
+  );
+}
+
 // defaultKind "post" = a normal post (nothing picked). Only the Ask button opens it on "question".
 export default function Composer({ user, defaultKind = "post", onClose, onPosted }) {
   const draft = useRef(loadDraft()).current;
+    const navigate = useNavigate();
   const [kind, setKind] = useState(defaultKind || "post");
   const [text, setText] = useState(draft.text || ""); // markdown, same as before
   const [empty, setEmpty] = useState(!String(draft.text || "").trim());
@@ -316,8 +339,9 @@ export default function Composer({ user, defaultKind = "post", onClose, onPosted
       try {
         localStorage.removeItem(DRAFT_KEY);
       } catch {}
-      onPosted?.(post);
+           onPosted?.(post);
       onClose();
+      toast.success(<PostedToast onView={() => navigate(`/post/${post.id}`)} />, { autoClose: 6000, closeOnClick: false });
     } catch (e) {
       console.warn("[post]", e?.code || "", e?.message || e);
       if (uploaded) deleteVideoFiles([uploaded]); // do not leave an unused file behind

@@ -1,5 +1,6 @@
 // src/pages/PostPage.jsx  -  one post with its replies (/post/:postId)
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +18,114 @@ import useDockOffset from "../lib/useDockOffset";
 import { BackIcon, CheckIcon, SparkIcon } from "../components/feed/Icons";
 import { FeedSkeleton } from "./FeedHome";
 import "../styles/feed.css";
+
+// "Delete this reply?" window (same look as the one for posts)
+function DeleteReplyDialog({ onCancel, onConfirm }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const k = (e) => e.key === "Escape" && !busy && onCancel();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [busy, onCancel]);
+  return createPortal(
+    <div className="fd-modal-back center" onClick={busy ? undefined : onCancel}>
+      <div className="fd-dialog" role="alertdialog" aria-modal="true" aria-labelledby="fd-delreply-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="fd-delreply-title">Delete this reply?</h3>
+        <p>It will be removed for everyone. This can't be undone.</p>
+        <div className="fd-dialog-actions">
+          <button type="button" className="fd-btn" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button
+            type="button"
+            className="fd-btn danger"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onConfirm();
+              setBusy(false);
+            }}
+          >
+            {busy ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+// The ⋯ button on a reply. Your own reply: Delete. Someone else's: Report and Block.
+// The owner of the post can also delete other people's replies.
+function ReplyMenu({ post, reply, name, photo, mine, isOwnerView }) {
+  const feed = useFeed();
+  const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const wrapRef = useRef(null);
+  const canDelete = mine || isOwnerView;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => {
+      if (!wrapRef.current?.contains(e.target)) setOpen(false);
+    };
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  if (!feed.me) return null;
+
+  const remove = async () => {
+    try {
+      await deleteReply({ post, reply, me: feed.me });
+      setConfirmDelete(false);
+      toast.success("Reply deleted");
+    } catch {
+      setConfirmDelete(false);
+      toast.error("Could not delete. Please try again.");
+    }
+  };
+
+  return (
+    <>
+      <span className="fd-menu-wrap" ref={wrapRef}>
+        <button type="button" className="fd-icon-btn fd-reply-more" aria-label="More options" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <span className="fd-dots" aria-hidden="true"><i /><i /><i /></span>
+        </button>
+        {open && (
+          <div className="fd-menu" role="menu">
+            {canDelete && (
+              <button type="button" role="menuitem" className="danger" onClick={() => { setOpen(false); setConfirmDelete(true); }}>
+                Delete reply
+              </button>
+            )}
+            {!mine && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    feed.openReport({ kind: "reply", contentId: reply.id, questionId: post.id, contentUid: reply.uid, contentName: name, preview: reply.text });
+                  }}
+                >
+                  Report
+                </button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { setOpen(false); feed.openBlock({ uid: reply.uid, name, photo }); }}>
+                  Block {name}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </span>
+      {confirmDelete && <DeleteReplyDialog onCancel={() => setConfirmDelete(false)} onConfirm={remove} />}
+    </>
+  );
+}
 
 function ReplyRow({ post, reply, profile, profiles, isOwnerView, onHelpful, onSpark, sparked, onReply, replying, replyForm, child, flash }) {
   const feed = useFeed();
@@ -37,6 +146,7 @@ function ReplyRow({ post, reply, profile, profiles, isOwnerView, onHelpful, onSp
           <strong>{name}</strong>
           <span className="fd-meta">{profile?.handle ? `@${profile.handle} · ` : ""}{timeAgo(reply.createdAt)}</span>
           {accepted && <span className="fd-answered"><CheckIcon /> Helpful answer</span>}
+          <ReplyMenu post={post} reply={reply} name={name} photo={profile?.photoURL || ""} mine={mine} isOwnerView={isOwnerView} />
         </div>
         {toName && <p className="fd-replying">Replying to <strong>{toName}</strong></p>}
         <p className="fd-text"><LinkedText text={reply.text} /></p>
@@ -52,26 +162,6 @@ function ReplyRow({ post, reply, profile, profiles, isOwnerView, onHelpful, onSp
           {canMark && (
             <button type="button" className="fd-link" onClick={() => onHelpful(accepted ? "" : reply)}>
               {accepted ? "Unmark helpful answer" : "Mark as helpful answer"}
-            </button>
-          )}
-          {(mine || isOwnerView) && (
-            <button
-              type="button"
-              className="fd-link danger"
-              onClick={async () => {
-                try {
-                  await deleteReply({ post, reply, me: feed.me });
-                } catch {
-                  toast.error("Could not delete. Please try again.");
-                }
-              }}
-            >
-              Delete
-            </button>
-          )}
-          {!mine && feed.me && (
-            <button type="button" className="fd-link" onClick={() => feed.openReport({ kind: "reply", contentId: reply.id, questionId: post.id, contentUid: reply.uid, contentName: name, preview: reply.text })}>
-              Report
             </button>
           )}
         </div>

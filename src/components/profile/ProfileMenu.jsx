@@ -29,6 +29,7 @@ export default function ProfileMenu({ onSaved }) {
     fn();
   };
   const items = [
+    ["Stats", () => navigate("/stats")],
     ["Settings and account", () => navigate("/settings")],
     ["Saved posts", onSaved],
     ["Blocked users", () => navigate("/settings?blocked=1")],

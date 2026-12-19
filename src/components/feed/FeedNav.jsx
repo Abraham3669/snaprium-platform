@@ -10,6 +10,12 @@ import { BellIcon, ChatIcon, CirclesIcon, HomeIcon, PlusIcon, UserIcon } from ".
 
 const native = Capacitor.isNativePlatform();
 
+const StatsIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </svg>
+);
+
 export function LeftRail({ uid, unread = 0, social = 0, onCompose }) {
   const railRef = useRef(null);
   useStickyColumn(railRef, !!uid);
@@ -37,6 +43,7 @@ export function LeftRail({ uid, unread = 0, social = 0, onCompose }) {
       {item("Circles", <CirclesIcon />, pathname.startsWith("/community"), () => openCircles(navigate, uid))}
       {item("Messages", <ChatIcon />, pathname.startsWith("/messages") || pathname === "/friends", () => navigate("/friends"), social)}
       {item("Notifications", <BellIcon />, pathname === "/notifications", () => navigate("/notifications"), unread)}
+      {item("Stats", <StatsIcon />, pathname === "/stats", () => navigate("/stats"))}
       {item("Profile", <UserIcon />, pathname === "/profile", () => navigate("/profile"))}
       <button type="button" className="fd-btn primary fd-rail-post" onClick={onCompose}>Post</button>
     </nav>

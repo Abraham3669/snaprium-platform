@@ -6,6 +6,7 @@ import "react-toastify/dist/ReactToastify.css";
 import Home from "./pages/Home";
 import FeedHome, { FeedSkeleton } from "./pages/FeedHome";
 import PostPage from "./pages/PostPage";
+import StatsPage from "./pages/StatsPage";
 import SearchPage from "./pages/SearchPage";
 import AuthorPage from "./pages/AuthorPage";
 import Community from "./pages/Community";
@@ -54,6 +55,7 @@ import { Capacitor } from "@capacitor/core";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import useNotifications from "./lib/useNotifications";
 import PushPrompt from "./components/PushPrompt";
+import UpdateBanner from "./components/UpdateBanner";
 import { useInbox } from "./lib/dms";
 import { useMessageAlerts } from "./lib/alerts";
 import { useFriendships } from "./lib/friends";
@@ -480,6 +482,7 @@ useEffect(() => {
   <div className="App min-h-screen">
     <ErrorBanner />
     <PushPrompt user={user} />
+        <UpdateBanner />
     <ToastContainer
       position="bottom-center"
       autoClose={5000}
@@ -655,6 +658,7 @@ useEffect(() => {
               {/* The old home page (the tools hub) stays available here. */}
               <Route path="/home" element={<Home />} />
               <Route path="/post/:postId" element={<PostPage />} />
+                            <Route path="/stats" element={<StatsPage />} />
               <Route path="/u/:uid" element={<AuthorPage />} />
               <Route path="/search" element={<SearchPage />} />
 
