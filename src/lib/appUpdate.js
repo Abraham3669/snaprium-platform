@@ -15,7 +15,7 @@ export const MIN_SUPPORTED_VERSION = "";
 
 // TESTING: put a high version here (for example "99.0.0") to pretend the App Store has a newer version, so you can see
 // the message on your phone or in the simulator. Set it back to "" before you ship.
-export const TEST_STORE_VERSION = "99.0.0";
+export const TEST_STORE_VERSION = "";
 
 const native = Capacitor.isNativePlatform();
 const DISMISS_KEY = "snaprium_update_dismissed_v1";
