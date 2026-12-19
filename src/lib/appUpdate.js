@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 
 export const BUNDLE_ID = "com.snaprium.app";
 export const APPLE_ID = "6814171428";
@@ -100,8 +101,16 @@ export function useAppUpdate() {
     };
   }, [check]);
 
-  const update = useCallback(() => {
-    window.location.href = `itms-apps://apps.apple.com/app/id${APPLE_ID}`;
+  const update = useCallback(async () => {
+    try {
+      // Asks iOS itself to open the App Store app on your Snaprium page
+      await App.openUrl({ url: `itms-apps://apps.apple.com/app/id${APPLE_ID}` });
+    } catch {
+      // Backup: opens the App Store page in a browser window inside the app
+      try {
+        await Browser.open({ url: `https://apps.apple.com/app/id${APPLE_ID}` });
+      } catch {}
+    }
   }, []);
 
   const later = useCallback(() => {
