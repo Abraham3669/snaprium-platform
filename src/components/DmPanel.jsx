@@ -19,6 +19,7 @@ import StudyCall from "./StudyCall";
 import UpgradeModal from "./UpgradeModal";
 import { getAuth } from "firebase/auth";
 import { postAPI } from "../utils/apiClient";
+import { renderChatText, wrapSelection } from "../lib/chatFormat";
 import "../styles/community-chat.css";
 import "../styles/dm.css";
 import "../styles/dm-call.css";
@@ -736,13 +737,17 @@ export default function DmPanel({ other, fallback = {}, onBack, onClose, onOpenP
                       ) : null}
                       {editingId === m.id ? (
                         <div className="cc-edit-row">
-                          <input
+                                                    <textarea
                             className="cc-edit-input"
+                            rows={3}
                             value={editText}
                             maxLength={2000}
                             onChange={(e) => setEditText(e.target.value)}
                             onKeyDown={(e) => {
-                              if (e.key === "Enter") saveEdit(m);
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                saveEdit(m);
+                              }
                               if (e.key === "Escape") {
                                 e.stopPropagation();
                                 cancelEdit();
@@ -757,11 +762,9 @@ export default function DmPanel({ other, fallback = {}, onBack, onClose, onOpenP
                         isEmojiOnly(m.text) ? (
                           <p className="cc-emoji-only">{m.text}</p>
                         ) : (
-                          <div className="cc-md cc-user-md">
-                            <p>
-                              {linkify(m.text)}
-                              {grouped && m.edited ? <em className="cc-edited"> edited</em> : null}
-                            </p>
+                                                 <div className="cc-md cc-user-md dm-rich">
+                            {renderChatText(m.text)}
+                            {grouped && m.edited ? <em className="cc-edited"> edited</em> : null}
                           </div>
                         )
                       ) : null}
@@ -861,7 +864,17 @@ export default function DmPanel({ other, fallback = {}, onBack, onClose, onOpenP
                     e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if ((e.metaKey || e.ctrlKey) && (e.key === "b" || e.key === "i")) {
+                      e.preventDefault();
+                      const el = e.currentTarget;
+                      const r = wrapSelection(el, e.key === "b" ? "**" : "*");
+                      setText(r.value);
+                      requestAnimationFrame(() => el.setSelectionRange(r.start, r.end));
+                      return;
+                    }
+                    // On a computer Enter sends. On a phone Enter makes a new line (use the send button), like WhatsApp and iMessage.
+                    const computer = window.matchMedia?.("(pointer: fine)").matches;
+                    if (e.key === "Enter" && !e.shiftKey && computer) {
                       e.preventDefault();
                       send(e);
                     }
