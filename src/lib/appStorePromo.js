@@ -6,7 +6,7 @@ import { Capacitor } from "@capacitor/core";
 export const APP_STORE_URL = "https://apps.apple.com/app/id6814171428";
 const KEY = "snaprium_appPromoHiddenUntil";
 const HIDE_DAYS = 14;
-const SHOW_AFTER_MS = 10000; // 10 seconds on the site
+const SHOW_AFTER_MS = 20000; // 10 seconds on the site
 const RETRY_MS = 2000; // if they are typing at that moment, look again a little later
 
 function isIphone() {

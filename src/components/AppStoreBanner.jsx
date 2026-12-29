@@ -19,8 +19,8 @@ export default function AppStoreBanner() {
       <div className="asb-head">
         <img className="asb-icon" src={LOGO} alt="" />
         <div className="asb-copy">
-          <strong>Enjoying Snaprium?</strong>
-          <span>Get the app for a smoother experience.</span>
+          <strong>Better in the app</strong>
+          <span>Faster, smoother, built for iPhone.</span>
         </div>
       </div>
       <div className="asb-actions">
