@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import AppStoreBanner from "./components/AppStoreBanner";
 import Home from "./pages/Home";
 import FeedHome, { FeedSkeleton } from "./pages/FeedHome";
 import PostPage from "./pages/PostPage";
@@ -483,6 +484,7 @@ useEffect(() => {
     <ErrorBanner />
     <PushPrompt user={user} />
         <UpdateBanner />
+        <AppStoreBanner />
     <ToastContainer
       position="bottom-center"
       autoClose={5000}
