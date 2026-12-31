@@ -266,7 +266,7 @@ export default function Signup() {
             onClick={handleGoogleSignUp}
             disabled={loading}
             className="btn-google"
-            style={{ width: "100%", marginBottom: Capacitor.getPlatform() === "ios" ? "24px" : "12px" }}
+            style={{ width: "100%", marginBottom: "4px" }}
           >
             {loading ? (
               "Connecting to Google..."

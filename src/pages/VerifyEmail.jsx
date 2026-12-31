@@ -8,6 +8,7 @@ import { friendlyAuthError, resendToCurrentUser, verifyCooldownLeft } from "../l
 import "../styles/auth-email.css";
 
 const POLL_MS = 3000;
+const SHOW_CHECK_LINK_MS = 30000; // the "check again" link only appears after the email has had time to arrive
 
 export default function VerifyEmail({ email, onVerified }) {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ export default function VerifyEmail({ email, onVerified }) {
   const [cooldown, setCooldown] = useState(() => verifyCooldownLeft());
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [showCheck, setShowCheck] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const busy = useRef(false);
@@ -45,7 +47,7 @@ export default function VerifyEmail({ email, onVerified }) {
           onVerified(u.uid);
           return;
         }
-        if (manual) setMsg("Not verified yet. Open the link in your email first, then tap here again.");
+        if (manual) setMsg("Not confirmed yet. Open the link in your email, then come back to this page.");
       } catch (err) {
         if (manual) setError(friendlyAuthError(err));
       } finally {
@@ -71,6 +73,11 @@ export default function VerifyEmail({ email, onVerified }) {
       window.removeEventListener("focus", onBack);
     };
   }, [check]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShowCheck(true), SHOW_CHECK_LINK_MS);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -115,7 +122,7 @@ export default function VerifyEmail({ email, onVerified }) {
 
   return (
     <div className="auth-container">
-      <div className="em-card" role="status">
+      <div className="em-card">
         <div className="em-mail-icon" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -129,15 +136,23 @@ export default function VerifyEmail({ email, onVerified }) {
         </p>
         <p className="em-hint">Can't find it? Check your spam or promotions folder.</p>
 
+        <p className="em-waiting" role="status" aria-live="polite">
+          <span className="em-spin" aria-hidden="true" />
+          Waiting for you to confirm…
+        </p>
+
         {error && <p className="error-message" role="alert">{error}</p>}
         {msg && <p className="em-info">{msg}</p>}
 
-        <button type="button" className="em-submit" onClick={() => check(true)} disabled={checking}>
-          {checking ? "Checking…" : "I've verified my email"}
-        </button>
         <button type="button" className="em-secondary" onClick={resend} disabled={sending || cooldown > 0}>
           {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Resend email"}
         </button>
+
+        {showCheck && (
+          <button type="button" className="em-link small" onClick={() => check(true)} disabled={checking}>
+            {checking ? "Checking…" : "Already confirmed? Check again"}
+          </button>
+        )}
 
         <button type="button" className="em-link" onClick={wrongEmail}>Wrong email? Sign up again</button>
         <button type="button" className="em-link" onClick={logOut}>Log out</button>

@@ -29,6 +29,7 @@ function Eye({ off }) {
 export default function EmailAuthForm({ mode, busyRef, disabled = false, onSuccess, onStage }) {
   const isSignup = mode === "signup";
   const [view, setView] = useState("form"); // form | forgot | reset-sent | sent
+  const [expanded, setExpanded] = useState(!isSignup); // sign up starts collapsed behind "Continue with email"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -204,6 +205,22 @@ export default function EmailAuthForm({ mode, busyRef, disabled = false, onSucce
     );
   }
 
+  // ---- Sign up, collapsed: one button until the person taps it ----
+  if (isSignup && !expanded) {
+    return (
+      <>
+        <div className="em-divider"><span>or</span></div>
+                <button type="button" className="em-email-btn" onClick={() => setExpanded(true)} disabled={disabled}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 7l9 6 9-6" />
+          </svg>
+          <span>Continue with email</span>
+        </button>
+      </>
+    );
+  }
+
   // ---- Main form ----
   return (
     <>
@@ -218,6 +235,7 @@ export default function EmailAuthForm({ mode, busyRef, disabled = false, onSucce
               type="text"
               autoComplete="name"
               autoCapitalize="words"
+              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={working || disabled}
