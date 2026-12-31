@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Routes, Route, Navigate, useNavigate, useLocation, useNavigationType } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import { onIdTokenChanged } from "firebase/auth";
 import AppStoreBanner from "./components/AppStoreBanner";
 import Home from "./pages/Home";
 import FeedHome, { FeedSkeleton } from "./pages/FeedHome";
@@ -28,6 +29,7 @@ import MessagesPage from "./pages/MessagesPage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import AuthAction from "./pages/AuthAction";
+import VerifyEmail from "./pages/VerifyEmail";
 import ForgotPassword from "./pages/ForgotPassword";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
@@ -48,8 +50,9 @@ import {
   serverTimestamp,
   getDoc,
 } from "firebase/firestore";
-import { db, analytics, logEvent, setUserId } from "./lib/firebase";
+import { auth, db, analytics, logEvent, setUserId } from "./lib/firebase";
 import { useAuth } from "./context/AuthContext";
+import { needsVerification } from "./lib/emailAuth";
 import ErrorBanner from "./components/ErrorBanner";
 import { showAppError } from "./utils/errorReporter";
 import BottomNav from "./components/BottomNav";
@@ -74,14 +77,25 @@ const getToday = () => new Date().toISOString().split("T")[0];
 
 function App() {
   const { user: authUser, loading: authLoading } = useAuth();
-  // An email + password account that has not confirmed its email yet counts as signed out everywhere in the app.
-  // (Google and Apple accounts are never affected. If the fields are missing, the user is kept as is.)
-  const user =
-    authUser &&
-    authUser.emailVerified === false &&
-    (authUser.providerData || []).some((p) => p.providerId === "password")
-      ? null
-      : authUser;
+
+  // The real Firebase account, read straight from Firebase so this never depends on what AuthContext keeps.
+  const [fbUser, setFbUser] = useState(() => auth.currentUser);
+  const [authReady, setAuthReady] = useState(false); // Firebase has told us who is signed in (or that nobody is)
+  useEffect(
+    () =>
+      onIdTokenChanged(auth, (u) => {
+        setFbUser(u);
+        setAuthReady(true);
+      }),
+    []
+  );
+  // Set once the person's email is confirmed on the verify screen.
+  const [verifiedUid, setVerifiedUid] = useState("");
+  // An email + password account that has not confirmed its email yet: the app shows only the verify screen and
+  // treats it as signed out everywhere else. Google and Apple accounts are never affected.
+  const needsEmailCheck = !!fbUser && fbUser.uid !== verifiedUid && needsVerification(fbUser);
+  const user = needsEmailCheck ? null : authUser;
+
   const navigate = useNavigate();
   const location = useLocation();
   const navType = useNavigationType();
@@ -136,6 +150,26 @@ function App() {
   useEffect(() => {
     syncPush(user?.uid, (url) => navigate(url));
   }, [user?.uid]);
+
+  // The link in the "confirm your email" message brings people to /?verified=1.
+  // Same browser: they are already signed in, so the web address is just tidied up and they carry on.
+  // A different browser (the mail app's own browser, say): nobody is signed in there, so they are told the email
+  // is confirmed and taken to the login page.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has("verified")) return;
+    if (!authReady || needsEmailCheck) return; // still working out who is signed in
+    if (fbUser) {
+      if (!user) return; // signed in at Firebase, the profile is still loading
+      params.delete("verified");
+      const rest = params.toString();
+      navigate(location.pathname + (rest ? `?${rest}` : "") + location.hash, { replace: true });
+      return;
+    }
+    params.delete("verified");
+    toast.success("Email confirmed. Log in to continue.");
+    navigate("/login", { replace: true });
+  }, [location.search, authReady, needsEmailCheck, fbUser, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the app is still signing you in (after a refresh) show a small spinner where "Sign in" would be,
   // so it never looks like you were logged out. If it takes unusually long, show the normal button again.
@@ -487,6 +521,18 @@ useEffect(() => {
     location.pathname.startsWith("/messages") ||
     location.pathname === "/friends" ||
     /^\/community\/[^/]+$/.test(location.pathname);
+
+  // A new email + password account whose link has not been opened yet sees only this screen, on every page,
+  // until the email is confirmed. (The email link page, Terms and Privacy stay reachable.)
+  const verifyFreePath = ["/auth/action", "/terms", "/privacy"].includes(location.pathname);
+  if (needsEmailCheck && !verifyFreePath) {
+    return (
+      <div className="App min-h-screen">
+        <ToastContainer position="bottom-center" autoClose={5000} hideProgressBar theme={theme} />
+        <VerifyEmail email={fbUser?.email || ""} onVerified={setVerifiedUid} />
+      </div>
+    );
+  }
 
   return (
   <div className="App min-h-screen">

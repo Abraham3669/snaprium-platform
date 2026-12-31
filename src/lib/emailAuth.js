@@ -10,9 +10,12 @@ import {
 import { auth } from "./firebase";
 
 // Always the real website, so it also works from the iPhone app (whose own address is not an authorized domain).
-const ACTION = { url: "https://snaprium.com/login" };
+const ACTION = { url: "https://snaprium.com/login" }; // password reset: back to the login page
+const VERIFY_ACTION = { url: "https://snaprium.com/?verified=1" }; // email confirmed: straight into the app
 
 export const MIN_PASSWORD = 8;
+export const COOLDOWN_S = 60;
+const SENT_KEY = "snaprium_verifyMailSentAt";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const cleanEmail = (v) => String(v || "").trim().toLowerCase();
@@ -20,9 +23,38 @@ export const cleanName = (v) => String(v || "").replace(/\s+/g, " ").trim();
 export const isValidEmail = (v) => EMAIL_RE.test(cleanEmail(v));
 
 // A password account whose email link has not been opened yet. Google and Apple accounts are never in this state.
+// It always looks at the real Firebase account, so it does not depend on what other app code keeps about the user.
 export function needsVerification(u) {
-  if (!u || u.emailVerified) return false;
-  return (u.providerData || []).some((p) => p.providerId === "password");
+  if (!u) return false;
+  const real = auth.currentUser && auth.currentUser.uid === u.uid ? auth.currentUser : u;
+  if (real.emailVerified) return false;
+  return (real.providerData || []).some((p) => p.providerId === "password");
+}
+
+// Remembers when the last verification email went out, so the resend button cools down even after a refresh.
+export function markVerifyMailSent() {
+  try {
+    sessionStorage.setItem(SENT_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+}
+function clearVerifyMailMark() {
+  try {
+    sessionStorage.removeItem(SENT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+export function verifyCooldownLeft() {
+  try {
+    const t = Number(sessionStorage.getItem(SENT_KEY) || 0);
+    if (!t) return 0;
+    const left = COOLDOWN_S - Math.floor((Date.now() - t) / 1000);
+    return left > 0 ? left : 0;
+  } catch {
+    return 0;
+  }
 }
 
 const WRONG_LOGIN = "Incorrect email or password. If you signed up with Google or Apple, use that button instead.";
@@ -41,30 +73,31 @@ const MESSAGES = {
   "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
   "auth/network-request-failed": "No connection. Check your internet and try again.",
   "auth/operation-not-allowed": "Email sign-in isn't available right now. Please use Google or Apple.",
+  "auth/requires-recent-login": "Please log in again and try once more.",
 };
 
 export function friendlyAuthError(err) {
   return MESSAGES[err?.code] || "Something went wrong. Please try again.";
 }
 
-// Creates the account, sends the verification email, then signs out again until the email is verified.
-// Returns { sent }: false means the account exists but the email could not be sent (they can resend from the log in page).
+// Creates the account and sends the verification email. The person stays signed in, and the app shows the
+// "Verify your email" screen until the link is opened. Returns { sent }.
 export async function signUpWithEmail({ name, email, password }) {
   const cred = await createUserWithEmailAndPassword(auth, cleanEmail(email), password);
+  markVerifyMailSent();
   let sent = true;
   try {
     await updateProfile(cred.user, { displayName: cleanName(name) });
-    await sendEmailVerification(cred.user, ACTION);
+    await sendEmailVerification(cred.user, VERIFY_ACTION);
   } catch (err) {
     console.warn("[email-auth] verification email", err?.code, err?.message);
     sent = false;
-  } finally {
-    await signOut(auth);
+    clearVerifyMailMark();
   }
   return { sent };
 }
 
-// { status: "ok", user } or { status: "unverified" } (already signed out again).
+// { status: "ok", user } or { status: "unverified" } (they stay signed in and the app shows the verify screen).
 export async function loginWithEmail(email, password) {
   const cred = await signInWithEmailAndPassword(auth, cleanEmail(email), password);
   const u = cred.user;
@@ -74,20 +107,26 @@ export async function loginWithEmail(email, password) {
     } catch {
       /* ignore */
     }
-    if (!u.emailVerified) {
-      await signOut(auth);
-      return { status: "unverified" };
-    }
+    if (!u.emailVerified) return { status: "unverified" };
   }
   return { status: "ok", user: u };
 }
 
-// { status: "sent" } or { status: "verified" } (they verified in the meantime and can just log in).
+// Sends the verification email again to whoever is signed in right now.
+export async function resendToCurrentUser() {
+  const u = auth.currentUser;
+  if (!u) throw new Error("not signed in");
+  await sendEmailVerification(u, VERIFY_ACTION);
+  markVerifyMailSent();
+}
+
+// Older helper kept so existing imports keep working: signs in, resends, signs out.
 export async function resendVerification(email, password) {
   const cred = await signInWithEmailAndPassword(auth, cleanEmail(email), password);
   try {
     if (cred.user.emailVerified) return { status: "verified" };
-    await sendEmailVerification(cred.user, ACTION);
+    await sendEmailVerification(cred.user, VERIFY_ACTION);
+    markVerifyMailSent();
     return { status: "sent" };
   } finally {
     await signOut(auth);
