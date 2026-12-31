@@ -130,9 +130,8 @@ export default function VerifyEmail({ email, onVerified }) {
           </svg>
         </div>
         <h1 className="em-title big">Verify your email</h1>
-        <p>
-          We sent a link to <strong className="em-email">{email}</strong>. Open it to activate your account. This page
-          continues on its own once you do.
+                <p>
+          We sent a link to <strong className="em-email">{email}</strong>. Open it to activate your account.
         </p>
         <p className="em-hint">Can't find it? Check your spam or promotions folder.</p>
 
