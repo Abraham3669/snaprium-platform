@@ -12,6 +12,7 @@ import { auth } from "./firebase";
 // Always the real website, so it also works from the iPhone app (whose own address is not an authorized domain).
 const ACTION = { url: "https://snaprium.com/login" }; // password reset: back to the login page
 const VERIFY_ACTION = { url: "https://snaprium.com/?verified=1" }; // email confirmed: straight into the app
+const MAIL_API = "https://snaprium.com/api/daily-room"; // the same route that already carries the push actions
 
 export const MIN_PASSWORD = 8;
 export const COOLDOWN_S = 60;
@@ -80,6 +81,24 @@ export function friendlyAuthError(err) {
   return MESSAGES[err?.code] || "Something went wrong. Please try again.";
 }
 
+// Sends our own branded "Confirm your email" message. If that does not work for any reason, Firebase's own
+// email goes out instead, so the person is never stuck.
+async function sendVerificationMail(u) {
+  try {
+    const token = await u.getIdToken();
+    const r = await fetch(MAIL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action: "mail:verify" }),
+    });
+    if (r.ok || r.status === 429) return; // 429 = one was sent a moment ago
+    throw new Error(`status ${r.status}`);
+  } catch (err) {
+    console.warn("[email-auth] branded email failed, using Firebase's", err?.message);
+    await sendEmailVerification(u, VERIFY_ACTION);
+  }
+}
+
 // Creates the account and sends the verification email. The person stays signed in, and the app shows the
 // "Verify your email" screen until the link is opened. Returns { sent }.
 export async function signUpWithEmail({ name, email, password }) {
@@ -88,7 +107,7 @@ export async function signUpWithEmail({ name, email, password }) {
   let sent = true;
   try {
     await updateProfile(cred.user, { displayName: cleanName(name) });
-    await sendEmailVerification(cred.user, VERIFY_ACTION);
+    await sendVerificationMail(cred.user);
   } catch (err) {
     console.warn("[email-auth] verification email", err?.code, err?.message);
     sent = false;
@@ -116,7 +135,7 @@ export async function loginWithEmail(email, password) {
 export async function resendToCurrentUser() {
   const u = auth.currentUser;
   if (!u) throw new Error("not signed in");
-  await sendEmailVerification(u, VERIFY_ACTION);
+  await sendVerificationMail(u);
   markVerifyMailSent();
 }
 
@@ -125,7 +144,7 @@ export async function resendVerification(email, password) {
   const cred = await signInWithEmailAndPassword(auth, cleanEmail(email), password);
   try {
     if (cred.user.emailVerified) return { status: "verified" };
-    await sendEmailVerification(cred.user, VERIFY_ACTION);
+    await sendVerificationMail(cred.user);
     markVerifyMailSent();
     return { status: "sent" };
   } finally {
@@ -135,10 +154,22 @@ export async function resendVerification(email, password) {
 
 // Never reveals whether the email has an account.
 export async function sendReset(email) {
+  const e = cleanEmail(email);
   try {
-    await sendPasswordResetEmail(auth, cleanEmail(email), ACTION);
+    const r = await fetch(MAIL_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "mail:reset", email: e }),
+    });
+    if (r.ok || r.status === 429) return;
+    throw new Error(`status ${r.status}`);
   } catch (err) {
-    if (err?.code === "auth/user-not-found") return;
-    throw err;
+    console.warn("[email-auth] branded reset email failed, using Firebase's", err?.message);
+    try {
+      await sendPasswordResetEmail(auth, e, ACTION);
+    } catch (e2) {
+      if (e2?.code === "auth/user-not-found") return;
+      throw e2;
+    }
   }
 }

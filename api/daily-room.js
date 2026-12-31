@@ -188,6 +188,18 @@ export default async function handler(req, res) {
       }
     }
 
+    // Branded emails (confirm email, reset password) share this endpoint too (api/_mail.js). Same lazy loading.
+    // This sits before the sign-in check below, because "forgot password" is used by people who are not signed in.
+    if (req.body && String(req.body.action || "").startsWith("mail:")) {
+      try {
+        const { handleMail } = await import("./_mail.js");
+        return handleMail(req, res);
+      } catch (err) {
+        console.error("[mail] could not load", err);
+        return res.status(500).json({ ok: false, error: "Email is unavailable" });
+      }
+    }
+
     const body = req.body || {};
     const roomId = body.roomId;
     const userName = String(body.userName || "Student").slice(0, 40);
