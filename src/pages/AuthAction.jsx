@@ -48,6 +48,29 @@ function ConfirmEmail({ code }) {
     setError("");
     try {
       await applyActionCode(auth, code);
+
+      // Wait until Firebase has restored any saved session in this browser.
+      try {
+        if (typeof auth.authStateReady === "function") await auth.authStateReady();
+      } catch {
+        /* ignore */
+      }
+
+      const u = auth.currentUser;
+      if (u) {
+        // Same browser as the sign-up: refresh the account so it says "verified", then restart the app
+        // on the home page so it starts with the fresh signed-in state.
+        try {
+          await u.reload();
+          await u.getIdToken(true);
+        } catch {
+          /* ignore */
+        }
+        window.location.replace("/?verified=1");
+        return;
+      }
+
+      // A different browser (for example the one the mail app opened): there is no session to continue.
       setState("done");
     } catch (err) {
       console.error("[auth-action] verify", err?.code, err?.message);
