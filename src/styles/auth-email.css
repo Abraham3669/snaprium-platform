@@ -1,0 +1,83 @@
+/* src/styles/auth-email.css  -  email + password form (only new "em-" classes, nothing existing is touched) */
+.em-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--text-secondary); font-size: 0.85rem; }
+.em-divider::before,
+.em-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+.em-form { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
+.em-card { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; }
+.em-card p, .em-form p { margin: 0; }
+.em-title { margin: 0; font-size: 1.15rem; }
+
+.em-field { display: flex; flex-direction: column; gap: 6px; }
+.em-labelrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.em-label { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+.em-hint { color: var(--text-secondary); font-size: 0.82rem; line-height: 1.35; }
+
+.em-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 16px; /* 16px stops iPhone Safari from zooming in when the field is tapped */
+}
+.em-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.em-input:disabled { opacity: 0.7; }
+
+.em-pw { position: relative; }
+.em-pw .em-input { padding-right: 48px; }
+.em-eye {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.em-submit,
+.em-secondary {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.em-submit { border: 0; background: var(--accent); color: #fff; }
+.em-secondary { border: 1px solid var(--border); background: transparent; color: var(--text-primary); }
+.em-submit:disabled,
+.em-secondary:disabled { opacity: 0.6; cursor: default; }
+
+.em-link { align-self: center; padding: 6px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.em-link.small { align-self: auto; padding: 0; font-size: 0.85rem; }
+.em-link:disabled { opacity: 0.6; cursor: default; }
+.em-switch { text-align: center; }
+
+.em-info { color: var(--text-secondary); font-size: 0.9rem; }
+.em-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}

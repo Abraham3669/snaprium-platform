@@ -8,6 +8,7 @@ import { App as CapApp } from "@capacitor/app";
 import { ensureUserDocument } from "../lib/userProfile";
 import { trackAppOpen } from "../lib/track";
 import { touchPresence } from "../lib/publicProfile";
+import { needsVerification } from "../lib/emailAuth";
 
 const AuthContext = createContext();
 
@@ -110,6 +111,7 @@ function buildUser(firebaseUser, data = {}) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [recheck, setRecheck] = useState(0); // bumped by recheckAuth() once an email has been confirmed
   const unsubSnapRef = useRef(null);
   const firebaseUserRef = useRef(null);
 
@@ -129,6 +131,7 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     const firebaseUser = firebaseUserRef.current || auth.currentUser;
     if (!firebaseUser) return null;
+    if (needsVerification(firebaseUser)) return null;
     try {
       await ensureUserDocument(firebaseUser);
       const next = await fetchUserFromServer(firebaseUser);
@@ -142,6 +145,9 @@ export function AuthProvider({ children }) {
     return null;
   }, [fetchUserFromServer]);
 
+  // The Verify screen calls this as soon as the email link has been opened: the sign-in set-up below runs again.
+  const recheckAuth = useCallback(() => setRecheck((n) => n + 1), []);
+
  useEffect(() => {
   const unsubAuth = onAuthStateChanged(auth, async (firebaseUser) => {
     if (unsubSnapRef.current) {
@@ -152,6 +158,15 @@ export function AuthProvider({ children }) {
     firebaseUserRef.current = firebaseUser;
 
     if (!firebaseUser) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+
+    // An email + password account whose link has not been opened yet is not signed in as far as the app goes:
+    // no profile is created or loaded, and nothing is shown, until the person confirms their email.
+    // (Google and Apple accounts are never held back.)
+    if (needsVerification(firebaseUser)) {
       setUser(null);
       setLoading(false);
       return;
@@ -197,7 +212,7 @@ export function AuthProvider({ children }) {
     unsubAuth();
     if (unsubSnapRef.current) unsubSnapRef.current();
   };
-}, [fetchUserFromServer]);
+}, [fetchUserFromServer, recheck]);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let handle;
@@ -259,7 +274,7 @@ export function AuthProvider({ children }) {
   const blocked = Boolean(user?.banned) && !OWNER_UIDS.includes(user.uid);
 
   return (
-    <AuthContext.Provider value={{ user, loading, signOutUser, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, signOutUser, refreshUser, recheckAuth }}>
       {blocked ? <BannedScreen onSignOut={signOutUser} /> : children}
     </AuthContext.Provider>
   );

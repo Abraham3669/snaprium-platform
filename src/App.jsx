@@ -27,6 +27,7 @@ import MessagesPage from "./pages/MessagesPage";
 
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import AuthAction from "./pages/AuthAction";
 import ForgotPassword from "./pages/ForgotPassword";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
@@ -72,7 +73,15 @@ const isNativeApp = Capacitor.isNativePlatform();
 const getToday = () => new Date().toISOString().split("T")[0];
 
 function App() {
-  const { user, loading: authLoading } = useAuth();
+  const { user: authUser, loading: authLoading } = useAuth();
+  // An email + password account that has not confirmed its email yet counts as signed out everywhere in the app.
+  // (Google and Apple accounts are never affected. If the fields are missing, the user is kept as is.)
+  const user =
+    authUser &&
+    authUser.emailVerified === false &&
+    (authUser.providerData || []).some((p) => p.providerId === "password")
+      ? null
+      : authUser;
   const navigate = useNavigate();
   const location = useLocation();
   const navType = useNavigationType();
@@ -715,6 +724,7 @@ useEffect(() => {
 />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
+              <Route path="/auth/action" element={<AuthAction />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/privacy" element={<Privacy />} />
