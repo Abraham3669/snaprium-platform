@@ -8,7 +8,6 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
-  signOut,
 } from "firebase/auth";
 import { auth, googleProvider, isStandaloneApp } from "../lib/firebase";
 import { Capacitor } from "@capacitor/core";
@@ -47,7 +46,7 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
   const [checkingRedirect, setCheckingRedirect] = useState(true);
   const [emailStage, setEmailStage] = useState("form"); // which screen the email form is showing
-  const emailBusy = useRef(false); // true while the email form is creating or signing out an account
+  const emailBusy = useRef(false); // true while the email form is creating an account
 
   // 1. Handle return from signInWithRedirect + extra safety for Edge WebView2 / MSIX
   useEffect(() => {
@@ -69,10 +68,9 @@ export default function Signup() {
         const result = await getRedirectResult(auth);
         const firebaseUser = result?.user || auth.currentUser;
 
-        if (firebaseUser && needsVerification(firebaseUser)) {
-          // a half-finished email sign-up left over from earlier: start clean
-          await signOut(auth);
-        } else if (firebaseUser) {
+        // An email account that has not confirmed yet is left signed in: the app shows its "Verify your email"
+        // screen, which refreshes the state by itself and lets the person in once the link has been opened.
+        if (firebaseUser && !needsVerification(firebaseUser)) {
           await ensureUserDocument(firebaseUser);
           // Force token so AuthContext / Firestore see a real session
           await firebaseUser.getIdToken(true);
@@ -205,7 +203,7 @@ export default function Signup() {
     }
   };
 
-  // Email sign-up never signs anyone in (they verify first), so nothing happens here
+  // Email sign-up keeps the person on the app's "Verify your email" screen, so nothing happens here
   const handleEmailSuccess = async () => {};
 
   // Show loading while we check for a pending redirect result

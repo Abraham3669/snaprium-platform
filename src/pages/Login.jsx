@@ -8,7 +8,6 @@ import {
   GoogleAuthProvider,
   OAuthProvider,
   onAuthStateChanged,
-  signOut,
 } from "firebase/auth";
 import { auth, googleProvider, isStandaloneApp } from "../lib/firebase";
 import { Capacitor } from "@capacitor/core";
@@ -69,10 +68,9 @@ export default function Login() {
         const result = await getRedirectResult(auth);
         const firebaseUser = result?.user || auth.currentUser;
 
-        if (firebaseUser && needsVerification(firebaseUser)) {
-          // a half-finished email sign-up left over from earlier: start clean
-          await signOut(auth);
-        } else if (firebaseUser) {
+        // An email account that has not confirmed yet is left signed in: the app shows its "Verify your email"
+        // screen, which refreshes the state by itself and lets the person in once the link has been opened.
+        if (firebaseUser && !needsVerification(firebaseUser)) {
           await ensureUserDocument(firebaseUser);
           // Force token so AuthContext / Firestore see a real session
           await firebaseUser.getIdToken(true);
