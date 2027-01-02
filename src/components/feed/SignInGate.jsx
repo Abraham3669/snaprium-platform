@@ -6,13 +6,13 @@ import { useNavigate } from "react-router-dom";
 import { rememberReturn } from "../../lib/returnTo";
 
 export const GATE_TEXT = {
-  spark: "Sign in to Spark posts that helped you.",
-  reply: "Sign in to join the conversation.",
-  follow: "Sign in to follow people and see their posts first.",
-  save: "Sign in to save posts and find them later.",
-  post: "Sign in to share what you're learning.",
-  ask: "Sign in to ask a question and get help.",
-  default: "Sign in to take part.",
+  spark: "Create an account to Spark posts you find helpful and show appreciation to their authors.",
+  reply: "Create an account to join discussions and exchange ideas with other learners.",
+  follow: "Create an account to follow interesting people and keep up with what they share.",
+  save: "Create an account to save interesting posts and revisit them anytime.",
+  post: "Create an account to share your knowledge, ideas, and what you're learning.",
+  ask: "Create an account to ask questions and get answers from the community.",
+  default: "Create an account to participate and connect with curious people.",
 };
 
 export function useGoAuth() {
@@ -51,7 +51,7 @@ export function GuestBanner({ compact = false }) {
   return (
     <section className={`fd-guest ${compact ? "compact" : ""}`} aria-label="Join Snaprium">
       <h3>The social network built for learning.</h3>
-      <p>Ask. Share. Grow with curious people.</p>
+      <p>Discover interesting ideas, share what you know, ask questions, and connect with curious people.</p>
       <div className="fd-guest-actions">
         <button type="button" className="fd-btn primary" onClick={() => goAuth("/signup")}>Sign up</button>
         <button type="button" className="fd-btn" onClick={() => goAuth("/login")}>Log in</button>
